@@ -194,6 +194,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--top", type=int, default=10, help="How many placements to print")
     parser.add_argument("--workers", type=int, default=None)
+    parser.add_argument("--html", help="Also write the top placements as an HTML board page to this path")
     args = parser.parse_args(argv)
 
     hero = [parse_card(t) for t in args.cards]
@@ -201,6 +202,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Placements evaluated: {len(results)}, simulations each: {args.sims}")
     for rank, res in enumerate(results[: args.top], start=1):
         print(f"{rank:>2}. EV {res.ev:+.3f} (±{res.stderr:.3f})  {format_board(res.board)}")
+    if args.html:
+        from ofc_multiway.render import write_page
+
+        entries = [
+            (f"#{rank} · EV {res.ev:+.2f} (±{res.stderr:.2f})", res.board)
+            for rank, res in enumerate(results[: args.top], start=1)
+        ]
+        write_page(args.html, "Расстановка пяти карт", hero, entries)
+        print(f"HTML written to {args.html}")
     return 0
 
 
