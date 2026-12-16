@@ -6,7 +6,7 @@ This repo contains a deterministic Python engine for heads-up Pineapple Open-Fac
 
 - `src/ofc/`: core game engine, including cards, boards, actions, transitions, scoring, and Fantasyland rules.
 - `src/ofc_analysis/`: scenario loading, player observations, deterministic rendering, and the CLI.
-- `src/ofc_solver/`: simple Monte Carlo move-ranker for the acting player's current move.
+- `src/ofc_solver/`: simple Monte Carlo move-ranker for the acting player's current move, plus the self-play arena and weight tuner in `selfplay.py`, `tunable_policy.py`, and `weight_tuner.py`.
 - `scenarios/regression/`: small canned exact-state JSON scenarios for CLI and solver regression tests.
 - `tests/`: unit, integration, analysis, and solver tests.
 
@@ -46,6 +46,38 @@ python3 -m ofc_analysis.cli benchmark-solver scenarios/benchmarks/solver_expansi
 python3 -m ofc_analysis.cli benchmark-solver scenarios/benchmarks/solver_expansive.json --policy heuristic --json > /tmp/ofcp_heuristic_expansive.json
 python3 -m ofc_analysis.cli compare-benchmarks /tmp/ofcp_random_expansive.json /tmp/ofcp_heuristic_expansive.json --json
 ```
+
+## Self-Play Training
+
+The self-play layer lets two bots play full hands and matches on your machine
+and gradually improve card placement. `TunableRolloutPolicy` scores candidate
+actions with a weighted linear board model whose default weights reproduce the
+heuristic scorer; an evolutionary tuner perturbs those weights and keeps any
+mutant that outscores the current champion in a seeded match.
+
+Play a match between two bots (each hand is a full OFC hand with Fantasyland
+continuation):
+
+```bash
+python3 -m ofc_solver.selfplay --policy-a heuristic --policy-b tuned --hands 100 --seed 42
+```
+
+Train tuned weights by champion-versus-mutant self-play:
+
+```bash
+python3 -m ofc_solver.weight_tuner --hands-per-eval 100 --iterations 50 --seed 42 --workers 4 --output tuned_weights.json
+```
+
+Compare a trained champion against the default weights or the heuristic:
+
+```bash
+python3 -m ofc_solver.selfplay --policy-a tuned --weights-a tuned_weights.json --policy-b heuristic --hands 500 --seed eval
+```
+
+The tuner writes the champion weights, the per-iteration history, and a final
+champion-versus-defaults match to the output JSON. Foul and cross-row ordering
+penalties stay fixed, so the tuner can never train the policy toward fouled
+boards.
 
 ## Play One Hand Interactively
 
