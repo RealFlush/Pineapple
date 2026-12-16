@@ -8,6 +8,9 @@ version = "0.1.0"
 description = "Deterministic heads-up Pineapple OFC engine with Fantasyland"
 requires-python = ">=3.12"
 
+[project.scripts]
+ofc-web = "ofc_web.server:main"
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
