@@ -624,30 +624,34 @@ def _reassign_opponent_hidden_conflicts(
     hero_player: PlayerId,
     known_cards: tuple[Card, ...],
 ) -> GameState:
+    """Resample the opponent's unknown cards when they collide with newly known cards."""
+
     opponent_id = other_player(hero_player)
     opponent = get_player(state, opponent_id)
-    conflicts = set(opponent.hidden_discards) & set(known_cards)
+    hidden_discards = opponent.hidden_discards
+    private_draw = opponent.current_private_draw
+    conflicts = (set(hidden_discards) | set(private_draw)) & set(known_cards)
     if not conflicts:
         return state
 
-    committed_without_opponent_discards: list[Card] = []
+    committed_without_opponent_unknowns: list[Card] = []
     for player in state.players:
-        committed_without_opponent_discards.extend(visible_cards(player.board))
-        if player.player_id != state.acting_player:
-            committed_without_opponent_discards.extend(player.current_private_draw)
+        committed_without_opponent_unknowns.extend(visible_cards(player.board))
         if player.player_id != opponent_id:
-            committed_without_opponent_discards.extend(player.hidden_discards)
+            committed_without_opponent_unknowns.extend(player.current_private_draw)
+            committed_without_opponent_unknowns.extend(player.hidden_discards)
         if player.concealed_fantasyland_board is not None:
-            committed_without_opponent_discards.extend(visible_cards(player.concealed_fantasyland_board))
+            committed_without_opponent_unknowns.extend(visible_cards(player.concealed_fantasyland_board))
 
-    blocked = set(committed_without_opponent_discards) | set(known_cards) | (set(opponent.hidden_discards) - conflicts)
-    replacements = [card for card in full_deck() if card not in blocked]
-    if len(replacements) < len(conflicts):
-        raise ValueError("Cannot reassign opponent unknown discards away from newly visible cards")
+    opponent_unknowns = tuple(hidden_discards) + tuple(private_draw)
+    non_conflicting_unknowns = set(opponent_unknowns) - conflicts
+    blocked = set(committed_without_opponent_unknowns) | set(known_cards) | non_conflicting_unknowns
+    replacements = iter(card for card in full_deck() if card not in blocked)
+    replacement_by_card = {card: next(replacements) for card in conflicts}
 
-    replacement_iter = iter(replacements)
-    updated_discards = tuple(next(replacement_iter) if card in conflicts else card for card in opponent.hidden_discards)
-    updated_opponent = replace(opponent, hidden_discards=updated_discards)
+    updated_discards = tuple(replacement_by_card.get(card, card) for card in hidden_discards)
+    updated_draw = tuple(replacement_by_card.get(card, card) for card in private_draw)
+    updated_opponent = replace(opponent, hidden_discards=updated_discards, current_private_draw=updated_draw)
     return replace_player(state, updated_opponent)
 
 
