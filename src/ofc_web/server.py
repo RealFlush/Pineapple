@@ -214,6 +214,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _recommend_route(self, body: dict[str, Any]) -> None:
         session_id, state = self._session(body)
+        if "hero_cards" in body:
+            state = set_current_private_draw(
+                state, HERO, _parse_cards(body["hero_cards"], _hero_expected_draw(state)), hero_player=HERO
+            )
+            with LOCK:
+                SESSIONS[session_id] = state
         rollouts = int(body.get("rollouts_per_action", 2))
         if not 1 <= rollouts <= 50:
             raise ValueError("rollouts_per_action must be between 1 and 50")
@@ -227,6 +233,10 @@ class Handler(BaseHTTPRequestHandler):
         session_id, state = self._session(body)
         if state.acting_player != HERO:
             raise ValueError("It is not the hero's turn")
+        if "hero_cards" in body:
+            state = set_current_private_draw(
+                state, HERO, _parse_cards(body["hero_cards"], _hero_expected_draw(state)), hero_player=HERO
+            )
         action_value = body.get("action")
         if not isinstance(action_value, dict):
             raise ValueError("action object is required")
@@ -237,8 +247,12 @@ class Handler(BaseHTTPRequestHandler):
         if state.phase == HandPhase.SHOWDOWN:
             state, result = showdown(state)
             score = {
-                "player_0": result.player_0_score,
-                "player_1": result.player_1_score,
+                "hero": result.left.total_points,
+                "opponent": result.right.total_points,
+                "hero_fouled": result.left.fouled,
+                "opponent_fouled": result.right.fouled,
+                "hero_royalties": result.left.royalties,
+                "opponent_royalties": result.right.royalties,
             }
         else:
             score = None
