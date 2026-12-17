@@ -87,6 +87,7 @@ main{grid-template-columns:1fr;margin-top:14px;padding-bottom:110px}
 <body>
 <header><div><div class="brand">PINEAPPLE <span>OFC</span></div><div class="sub">Игра против AI · solver-based соперник</div></div>
 <div style="display:flex;gap:10px;align-items:center"><span class="sub" id="headerScore"></span><button id="newMatchBtn" class="secondary">Новый матч</button></div></header>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <main>
 <section>
 <div class="panel">
@@ -324,13 +325,16 @@ root.append(d2)}
 if(!(a.stats||[]).length)root.append(el('p','note','Завершите раздачу, чтобы накопить статистику.'));
 }catch(e){$('archivePanel').style.display='none'}}
 async function startMatch(difficulty,seed){
-try{thinking(true,'Раздача');
+try{thinking(true,'Запускаем матч');
 const r=await api('/api/game/start',{difficulty,seed});
 session=r.state;difficulties=r.difficulties||difficulties;
 coach=null;coachVersion=null;pending=[];discard=null;selected=null;
 $('startOverlay').classList.remove('show');
 toast('Матч начат: '+difficulty+'.');
 render();updateButtons();loadSummary();
+}catch(e){
+toast('Не удалось запустить матч: '+e.message);
+console.error('Pineapple match start failed:',e);
 }finally{thinking(false)}}
 async function askCoach(){
 try{thinking(true,'Solver считает варианты');
