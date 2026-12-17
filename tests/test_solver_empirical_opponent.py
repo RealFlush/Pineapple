@@ -9,7 +9,7 @@ from ofc.engine import new_hand
 from ofc.state import PlayerId
 from ofc.transitions import legal_actions
 from ofc_solver.empirical_opponent import (
-    DecisionRecord, EmpiricalOpponentPolicy, decision_record, load_decisions, write_decisions,
+    DecisionRecord, EmpiricalOpponentPolicy, append_decision, decision_record, load_decisions, write_decisions,
 )
 
 
@@ -28,6 +28,17 @@ class EmpiricalOpponentTests(unittest.TestCase):
             path = Path(directory) / "decisions.jsonl"
             self.assertEqual(1, write_decisions(path, [record]))
             self.assertEqual((record,), load_decisions(path))
+
+    def test_append_decision_persists_session_metadata(self) -> None:
+        state = new_hand(button=PlayerId.PLAYER_0, seed="empirical-append")
+        action = next(iter(legal_actions(state)))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nested" / "decisions.jsonl"
+            record = append_decision(path, state, action, session_id="hand-session-1")
+            loaded = load_decisions(path)
+        self.assertEqual("hand-session-1", record.session_id)
+        self.assertEqual("player_0", record.player_id)
+        self.assertEqual((record,), loaded)
 
     def test_policy_returns_legal_action_and_is_seeded(self) -> None:
         state = new_hand(button=PlayerId.PLAYER_0, seed="empirical-policy")
