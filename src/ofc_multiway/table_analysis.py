@@ -53,9 +53,6 @@ def _placement_board(cards: Sequence[Card], placements: Any, expected: int) -> B
         if card not in cards:
             raise ValueError(f"Placed card {format_card(card)} is not in the dealt hand")
         rows_by_card[card] = row
-    if set(rows_by_card) != set(cards):
-        missing = [format_card(card) for card in cards if card not in rows_by_card]
-        raise ValueError("Every dealt card must be accounted for; missing: " + ", ".join(missing))
     fields: dict[str, list[Card]] = {"top": [], "middle": [], "bottom": []}
     for card in cards:
         fields[rows_by_card[card].value].append(card)
@@ -124,6 +121,8 @@ def analyze_player_decision(
     expected_placements = 5 if phase == "initial" else 2
     chosen_board = _placement_board(parsed_cards, actual.get("placements"), expected_placements)
     if phase == "initial":
+        if set(card for card in parsed_cards if card in set(chosen_board.top + chosen_board.middle + chosen_board.bottom)) != set(parsed_cards):
+            raise ValueError("Every initial-deal card must be placed")
         if current_board != Board():
             raise ValueError("Initial-deal analysis requires an empty actor board")
         if actual.get("discard") not in (None, ""):
@@ -137,7 +136,8 @@ def analyze_player_decision(
         if not isinstance(discard_token, str):
             raise ValueError("A discard card is required for a draw decision")
         discard = parse_card(discard_token)
-        if discard not in parsed_cards or discard in set(chosen_board.top + chosen_board.middle + chosen_board.bottom):
+        placed_cards = set(chosen_board.top + chosen_board.middle + chosen_board.bottom)
+        if discard not in parsed_cards or discard in placed_cards or placed_cards != set(parsed_cards) - {discard}:
             raise ValueError("Discard must be the one dealt card that was not placed")
         if len(set(chosen_board.top + chosen_board.middle + chosen_board.bottom)) != 2:
             raise ValueError("Exactly two cards must be placed on a draw")
