@@ -47,6 +47,10 @@ python3 -m ofc_analysis.cli benchmark-solver scenarios/benchmarks/solver_expansi
 python3 -m ofc_analysis.cli compare-benchmarks /tmp/ofcp_random_expansive.json /tmp/ofcp_heuristic_expansive.json --json
 ```
 
+## EV Optimization
+
+The move ranker evaluates root actions on paired Monte Carlo scenarios (common random numbers): every candidate sees the same sampled hidden state and rollout random stream for each sample. This reduces noise in action-to-action EV comparisons while preserving reproducibility with `--seed`. The implementation roadmap and planned calibration, opponent-model, Fantasyland-value, and multi-street-search work are documented in `docs/solver_improvements.md`.
+
 ## Self-Play Training
 
 The self-play layer lets two bots play full hands and matches on your machine

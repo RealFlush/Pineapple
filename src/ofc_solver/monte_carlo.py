@@ -93,11 +93,12 @@ def rank_actions_from_state(
         root_risk_fn=_root_risk_fn(state, root_action_risk_config) if effective_root_action_risk else None,
         action_indices=action_indices,
         candidates=candidate_set.candidates if candidate_set else None,
-        evaluate_fn=lambda action: _evaluate_root_action(
+        scenario_seeds=_scenario_seeds(rng, rollouts),
+        evaluate_fn=lambda action, scenario_seed: _evaluate_root_action(
             state,
             action,
             root_player=observer,
-            rng=rng,
+            rng=random.Random(_rollout_seed(scenario_seed)),
             policy=rollout_policy,
             late_search=late_search,
             late_search_config=effective_late_search_config,
@@ -201,11 +202,12 @@ def rank_actions_from_observation(
         root_risk_fn=_root_risk_fn(enumeration_state, root_action_risk_config) if effective_root_action_risk else None,
         action_indices=action_indices,
         candidates=candidate_set.candidates if candidate_set else None,
-        evaluate_fn=lambda action: _evaluate_root_action(
-            sample_state(observation, rng=rng).state,
+        scenario_seeds=_scenario_seeds(rng, rollouts),
+        evaluate_fn=lambda action, scenario_seed: _evaluate_root_action(
+            sample_state(observation, rng=random.Random(scenario_seed)).state,
             action,
             root_player=observation.observer,
-            rng=rng,
+            rng=random.Random(_rollout_seed(scenario_seed)),
             policy=rollout_policy,
             late_search=late_search,
             late_search_config=effective_late_search_config,
@@ -292,20 +294,42 @@ def _recommended_decision(
     )
 
 
+def _scenario_seeds(rng: random.Random, count: int) -> tuple[int, ...]:
+    """Create one deterministic scenario seed per rollout, shared by every root action."""
+
+    return tuple(rng.getrandbits(64) for _ in range(count))
+
+
+def _rollout_seed(scenario_seed: int) -> int:
+    """Derive a separate stream for future draws and policy tie-breaking."""
+
+    return scenario_seed ^ 0x9E3779B97F4A7C15
+
+
 def _rank_actions(
     actions: tuple[GameAction, ...],
     *,
     rollouts_per_action: int,
-    evaluate_fn: Callable[[GameAction], _ActionEvaluation],
+    scenario_seeds: tuple[int, ...],
+    evaluate_fn: Callable[[GameAction, int], _ActionEvaluation],
     root_risk_fn: Callable[[GameAction], RootActionRiskAssessment] | None = None,
     action_indices: tuple[int, ...] | None = None,
     candidates: tuple[EarlySearchCandidate, ...] | None = None,
 ) -> tuple[MoveEstimate, ...]:
+    """Rank actions on paired random scenarios (common random numbers).
+
+    Every root action is evaluated against the same hidden-state sample and the
+    same rollout random stream for a given sample index. This reduces variance
+    in pairwise EV differences without changing the marginal rollout estimate.
+    """
+
+    if len(scenario_seeds) != rollouts_per_action:
+        raise ValueError("scenario_seeds length must equal rollouts_per_action")
     estimates = []
     candidate_by_index = {} if candidates is None else {candidate.action_index: candidate for candidate in candidates}
     effective_indices = action_indices or tuple(range(len(actions)))
     for action_index, action in zip(effective_indices, actions, strict=True):
-        evaluations = tuple(evaluate_fn(action) for _ in range(rollouts_per_action))
+        evaluations = tuple(evaluate_fn(action, seed) for seed in scenario_seeds)
         values = tuple(evaluation.value for evaluation in evaluations)
         late_results = tuple(
             evaluation.late_search
