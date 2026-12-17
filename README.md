@@ -51,6 +51,14 @@ python3 -m ofc_analysis.cli compare-benchmarks /tmp/ofcp_random_expansive.json /
 
 The move ranker evaluates root actions on paired Monte Carlo scenarios (common random numbers): every candidate sees the same sampled hidden state and rollout random stream for each sample. This reduces noise in action-to-action EV comparisons while preserving reproducibility with `--seed`. The implementation roadmap and planned calibration, opponent-model, Fantasyland-value, and multi-street-search work are documented in `docs/solver_improvements.md`.
 
+Calibrate EV estimates against a nested high-budget reference on the fixed benchmark corpus:
+
+```bash
+python3 -m ofc_solver.ev_calibration scenarios/benchmarks/solver_diagnostics.json --policy heuristic --budgets 25 50 100 --reference-rollouts 500 --json > ev_calibration.json
+```
+
+The report includes top-action agreement, reference regret, and per-action EV error. The reference is a higher-budget rollout estimate using the same scenario-seed prefix; it is a convergence reference, not independent ground truth.
+
 ## Self-Play Training
 
 The self-play layer lets two bots play full hands and matches on your machine
