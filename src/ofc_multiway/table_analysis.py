@@ -55,7 +55,8 @@ def _placement_board(cards: Sequence[Card], placements: Any, expected: int) -> B
         rows_by_card[card] = row
     fields: dict[str, list[Card]] = {"top": [], "middle": [], "bottom": []}
     for card in cards:
-        fields[rows_by_card[card].value].append(card)
+        if card in rows_by_card:
+            fields[rows_by_card[card].value].append(card)
     for row, capacity in _CAPACITY.items():
         if len(fields[row]) > capacity:
             raise ValueError(f"Actual placement overfills {row}")
