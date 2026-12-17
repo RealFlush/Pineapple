@@ -30,14 +30,16 @@ from ofc_web.game import (
     apply_hero_action,
     coach_analysis,
     match_summary,
-    review_action,
+    record_review,
     start_game,
 )
+from ofc_web.persistence import MatchStore
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = ROOT / "web"
 SESSIONS: dict[str, GameState] = {}
 GAME_SESSIONS: dict[str, GameSession] = {}
+MATCH_STORE: MatchStore | None = None
 LOCK = threading.RLock()
 HERO = PlayerId.PLAYER_0
 OPPONENT = PlayerId.PLAYER_1
@@ -94,6 +96,8 @@ def _game_state_view(session: GameSession) -> dict[str, Any]:
     return {
         "session_id": session.session_id,
         "difficulty": session.difficulty,
+        "state_version": session.state_version,
+        "coach_version": session.state_version if session.coach_snapshots else None,
         "hand_number": state.hand_number,
         "phase": state.phase.value,
         "acting_player": state.acting_player.value,
@@ -233,7 +237,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/game/state":
             query = dict(pair.split("=", 1) for pair in urlparse(self.path).query.split("&") if "=" in pair)
             session = _game_session({"session_id": query.get("session_id")})
-            self._send(200, {"state": _game_state_view(session)})
+            with session.lock:
+                self._send(200, {"state": _game_state_view(session)})
             return
         self._send(404, {"error": "Not found"})
 
@@ -257,6 +262,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._game_coach(body)
             elif path == "/api/game/summary":
                 self._game_summary(body)
+            elif path == "/api/game/archive":
+                self._game_archive(body)
             else:
                 self._send(404, {"error": "Not found"})
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
@@ -369,33 +376,83 @@ class Handler(BaseHTTPRequestHandler):
 
     def _game_state_route(self, body: dict[str, Any]) -> None:
         session = _game_session(body)
-        self._send(200, {"state": _game_state_view(session)})
+        with session.lock:
+            self._send(200, {"state": _game_state_view(session)})
 
     def _game_action(self, body: dict[str, Any]) -> None:
         session = _game_session(body)
         action_value = body.get("action")
         if not isinstance(action_value, dict):
             raise ValueError("action object is required")
+        coach_version = body.get("coach_version")
+        if coach_version is not None and not isinstance(coach_version, int):
+            raise ValueError("coach_version must be an integer when provided")
+        expected_version = body.get("expected_version")
+        if expected_version is not None and not isinstance(expected_version, int):
+            raise ValueError("expected_version must be an integer when provided")
         action = decode_action(action_value)
-        coach = body.get("coach")
-        if coach is not None and not isinstance(coach, dict):
-            raise ValueError("coach must be an object when provided")
-        review = review_action(session, action, coach)
-        apply_hero_action(session, action)
-        with LOCK:
-            GAME_SESSIONS[session.session_id] = session
-        self._send(200, {
-            "state": _game_state_view(session),
-            "review": review,
-        })
+        with session.lock:
+            # The whole apply-and-simulate sequence is serialized per session:
+            # a concurrent duplicate submit is rejected by the version check
+            # instead of mutating the match twice.
+            review = record_review(session, action, coach_version)
+            apply_hero_action(session, action, expected_version=expected_version)
+            if MATCH_STORE is not None and session.hand_history:
+                with LOCK:
+                    MATCH_STORE.record_match(match_summary(session), seed=session.seed)
+            with LOCK:
+                GAME_SESSIONS[session.session_id] = session
+            response = {
+                "state": _game_state_view(session),
+                "review": review,
+            }
+        self._send(200, response)
 
     def _game_coach(self, body: dict[str, Any]) -> None:
         session = _game_session(body)
-        self._send(200, coach_analysis(session))
+        with session.lock:
+            analysis = coach_analysis(session)
+        self._send(200, analysis)
 
     def _game_summary(self, body: dict[str, Any]) -> None:
         session = _game_session(body)
-        self._send(200, match_summary(session))
+        with session.lock:
+            self._send(200, match_summary(session))
+
+    def _game_archive(self, body: dict[str, Any]) -> None:
+        if MATCH_STORE is None:
+            self._send(200, {
+                "enabled": False,
+                "note": "Start the server with --db PATH to persist matches.",
+            })
+            return
+        limit = body.get("limit", 20)
+        if not isinstance(limit, int) or not 1 <= limit <= 200:
+            raise ValueError("limit must be an integer between 1 and 200")
+        with LOCK:
+            matches = MATCH_STORE.list_matches(limit=limit)
+            stats = MATCH_STORE.stats_by_difficulty()
+        self._send(200, {
+            "enabled": True,
+            "matches": matches,
+            "stats": [
+                {
+                    "difficulty": stat.difficulty,
+                    "matches": stat.matches,
+                    "hands_played": stat.hands_played,
+                    "hero_mean_points": round(stat.hero_mean_points, 4),
+                    "foul_rate": round(stat.foul_rate, 4),
+                    "fantasyland_rate": round(stat.fantasyland_rate, 4),
+                    "best_decision_rate": (
+                        round(stat.best_decision_rate, 4) if stat.best_decision_rate is not None else None
+                    ),
+                    "mean_ev_lost_per_review": (
+                        round(stat.mean_ev_lost_per_review, 4) if stat.mean_ev_lost_per_review is not None else None
+                    ),
+                }
+                for stat in stats
+            ],
+        })
 
 
 def main() -> None:
@@ -410,20 +467,32 @@ def main() -> None:
         default=None,
         help="Append player-visible hero decisions to this JSONL file (disabled by default)",
     )
+    parser.add_argument(
+        "--db",
+        type=Path,
+        default=None,
+        help="Persist match results and statistics to this SQLite database (disabled by default)",
+    )
     args = parser.parse_args()
-    global DECISION_LOG_PATH
+    global DECISION_LOG_PATH, MATCH_STORE
     DECISION_LOG_PATH = args.decision_log
+    if args.db is not None:
+        MATCH_STORE = MatchStore(args.db)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Pineapple OFC trainer: http://{args.host}:{args.port}")
     print("Sessions are stored in memory and will be cleared when the server stops.")
     if DECISION_LOG_PATH is not None:
         print(f"Hero decision dataset: {DECISION_LOG_PATH.resolve()}")
+    if MATCH_STORE is not None:
+        print(f"Match archive: {args.db.resolve()}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
+        if MATCH_STORE is not None:
+            MATCH_STORE.close()
 
 
 if __name__ == "__main__":

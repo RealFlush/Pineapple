@@ -123,6 +123,17 @@ against a solver-driven bot with automatic dealing, multi-hand scoring,
 Fantasyland, difficulty levels (easy / medium / hard / pro), an EV coach, and
 post-match decision statistics.
 
+- Opponent simulations use the population opponent model instead of a single
+  greedy policy; the `pro` level deepens the simulation budget on the leading
+  actions adaptively.
+- Fantasyland layouts are scored by `ofc_solver.fantasyland_solver`: paired
+  opponent simulations over heuristic candidates, including royalties, foul
+  risk, and Fantasyland continuation.
+- Coach evaluations are computed and stored server-side and tied to the
+  session state version; each session is locked during a turn and stale
+  submissions are rejected. Match results can be archived in SQLite with
+  `python3 -m ofc_web.server --db data/matches.db`.
+
 ```bash
 python3 -m pip install -e .
 python3 -m ofc_web.server
