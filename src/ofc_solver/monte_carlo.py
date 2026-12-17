@@ -12,6 +12,7 @@ from ofc.state import GameState, HandPhase, PlayerId
 from ofc.transitions import legal_actions
 from ofc_analysis.action_codec import encode_action
 from ofc_analysis.observation import PlayerObservation
+from ofc_solver.beam_search import BeamSearchConfig, evaluate_root_action_with_beam, rollout_result_from_beam
 from ofc_solver.early_search import EarlySearchCandidate, EarlySearchConfig, select_early_search_candidates
 from ofc_solver.late_search import (
     FinalDrawAutoSearchConfig,
@@ -58,6 +59,8 @@ def rank_actions_from_state(
     recommended_initial_early_search: bool = True,
     recommended_final_draw_auto: bool = True,
     opponent_policy: RolloutPolicy | None = None,
+    beam_search: bool = False,
+    beam_search_config: BeamSearchConfig | None = None,
 ) -> MoveAnalysis:
     """Rank legal root actions from an exact engine state.
 
@@ -114,6 +117,8 @@ def rank_actions_from_state(
             late_search_config=effective_late_search_config,
             final_draw_auto_search=effective_final_draw_auto_search,
             final_draw_auto_search_config=effective_final_draw_auto_config,
+            beam_search=beam_search,
+            beam_search_config=beam_search_config,
         ),
     )
     return MoveAnalysis(
@@ -174,6 +179,8 @@ def rank_actions_from_observation(
     recommended_initial_early_search: bool = True,
     recommended_final_draw_auto: bool = True,
     opponent_policy: RolloutPolicy | None = None,
+    beam_search: bool = False,
+    beam_search_config: BeamSearchConfig | None = None,
 ) -> MoveAnalysis:
     """Rank legal root actions from an observer-facing information set.
 
@@ -229,6 +236,8 @@ def rank_actions_from_observation(
             late_search_config=effective_late_search_config,
             final_draw_auto_search=effective_final_draw_auto_search,
             final_draw_auto_search_config=effective_final_draw_auto_config,
+            beam_search=beam_search,
+            beam_search_config=beam_search_config,
         ),
     )
     return MoveAnalysis(
@@ -531,7 +540,22 @@ def _evaluate_root_action(
     late_search_config: LateSearchConfig,
     final_draw_auto_search: bool,
     final_draw_auto_search_config: FinalDrawAutoSearchConfig,
+    beam_search: bool = False,
+    beam_search_config: BeamSearchConfig | None = None,
 ) -> _ActionEvaluation:
+    if beam_search and state.phase == HandPhase.DRAW:
+        result = evaluate_root_action_with_beam(
+            state,
+            action,
+            perspective=root_player,
+            config=beam_search_config,
+            policy=opponent_policy or policy,
+            rng=rng,
+        )
+        return _ActionEvaluation(
+            value=result.value,
+            rollout=rollout_result_from_beam(result, root_player=root_player),
+        )
     if late_search and state.phase == HandPhase.DRAW:
         result = evaluate_late_root_action(
             state,
