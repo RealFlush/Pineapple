@@ -59,6 +59,8 @@ class TunableRolloutPolicy:
     weights: TunableWeights = TunableWeights()
     fantasyland_bottom_options: int = 10
     calibrate_fantasyland_value: bool = False
+    fantasyland_value_samples: int = 64
+    fantasyland_value_seed: str = "fl-value"
 
     def choose_action(self, state: GameState, *, rng: random.Random) -> GameAction:
         """Return the highest-scoring legal action, breaking ties with rng."""
@@ -127,7 +129,11 @@ class TunableRolloutPolicy:
         if self.calibrate_fantasyland_value:
             from ofc_solver.fantasyland_value import estimate_fantasyland_entry_value
 
-            fantasyland_unit_score = ROYALTY_UNIT_SCORE * estimate_fantasyland_entry_value(config)
+            fantasyland_unit_score = ROYALTY_UNIT_SCORE * estimate_fantasyland_entry_value(
+                config,
+                samples=self.fantasyland_value_samples,
+                rng_seed=self.fantasyland_value_seed,
+            )
         score = 0.0
         if board_full(board, config):
             if is_foul(board):

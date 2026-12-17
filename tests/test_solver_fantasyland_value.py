@@ -55,7 +55,11 @@ class CalibratedFantasylandPolicyTests(unittest.TestCase):
         self.assertTrue(qualifies_for_fantasyland(board))
 
         fixed_policy = TunableRolloutPolicy(calibrate_fantasyland_value=False)
-        calibrated_policy = TunableRolloutPolicy(calibrate_fantasyland_value=True)
+        calibrated_policy = TunableRolloutPolicy(
+            calibrate_fantasyland_value=True,
+            fantasyland_value_samples=8,
+            fantasyland_value_seed="fl-calibrated-test",
+        )
         fixed_score = fixed_policy._score_board(
             board,
             config=DEFAULT_CONFIG,
