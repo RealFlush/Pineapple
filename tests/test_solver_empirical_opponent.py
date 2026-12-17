@@ -30,7 +30,7 @@ class EmpiricalOpponentTests(unittest.TestCase):
             self.assertEqual((record,), load_decisions(path))
 
     def test_append_decision_persists_session_metadata(self) -> None:
-        state = new_hand(button=PlayerId.PLAYER_0, seed="empirical-append")
+        state = new_hand(button=PlayerId.PLAYER_1, seed="empirical-append")
         action = next(iter(legal_actions(state)))
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "nested" / "decisions.jsonl"
