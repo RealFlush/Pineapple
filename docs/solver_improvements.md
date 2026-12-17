@@ -325,3 +325,19 @@ Example:
 ```bash
 python3 -m ofc_solver.ev_calibration scenarios/benchmarks/solver_diagnostics.json --policy heuristic --budgets 25 50 100 --reference-rollouts 500 --json > ev_calibration.json
 ```
+
+
+## Phase 3: Population opponent model (initial prior)
+
+Added `PopulationOpponentPolicy`, a configurable behavioral mixture of the
+existing random, heuristic, and tunable policies. The default mixture weights
+(15% random, 55% heuristic, 30% tunable) are explicit starting priors, **not
+empirically measured population frequencies**. A component is sampled on each
+decision, so this models a population mixture at the decision level rather
+than a persistent player archetype. The weights can be replaced when real
+opponent-hand data becomes available.
+
+Use it in solver benchmarks with `--policy population`, or in self-play with
+`--policy-a population` / `--policy-b population`. Compare candidate policies
+against this fixed baseline on a held-out seed range; do not tune and report
+performance on the same seeds.
