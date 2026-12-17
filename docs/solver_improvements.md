@@ -299,3 +299,29 @@ selection-adjusted confidence interval and must not be interpreted as proof
 that the selected action is truly optimal. The next calibration step is to
 compare low-budget estimates against independent high-budget references on a
 held-out corpus.
+
+
+## Phase 2b: EV convergence calibration harness
+
+Added `python -m ofc_solver.ev_calibration` to compare low rollout budgets
+against a higher-budget reference on the same fixed benchmark manifest. It
+reports, per budget:
+
+- top-1 action agreement with the reference;
+- reference regret: reference-best EV minus the reference EV of the action
+  selected by the low-budget run;
+- mean absolute and root-mean-squared EV error across legal root actions;
+- per-case results with street, tags, selected actions, and reference top gap.
+
+The low-budget and reference runs use the same deterministic scenario-seed
+prefix (common random numbers), so the smaller run is nested inside the
+reference sample. This makes convergence comparisons reproducible and reduces
+noise, but the high-budget result is **not independent ground truth** and the
+metrics do not measure bias shared by the rollout policy. A held-out corpus and
+an independently validated opponent/outcome reference remain future work.
+
+Example:
+
+```bash
+python3 -m ofc_solver.ev_calibration scenarios/benchmarks/solver_diagnostics.json --policy heuristic --budgets 25 50 100 --reference-rollouts 500 --json > ev_calibration.json
+```
