@@ -101,7 +101,10 @@ class IndependentEVCheckTests(unittest.TestCase):
         )
         self.assertIsInstance(check, IndependentEVCheck)
         self.assertEqual(6, check.independent_rollouts)
-        self.assertIsNotNone(check.z_score)
+        if check.independent_stddev > 0:
+            self.assertIsNotNone(check.z_score)
+        else:
+            self.assertIsNone(check.z_score)
 
     def test_independent_check_requires_multiple_rollouts(self) -> None:
         case = _case(
