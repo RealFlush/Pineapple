@@ -58,6 +58,7 @@ class TunableRolloutPolicy:
 
     weights: TunableWeights = TunableWeights()
     fantasyland_bottom_options: int = 10
+    calibrate_fantasyland_value: bool = False
 
     def choose_action(self, state: GameState, *, rng: random.Random) -> GameAction:
         """Return the highest-scoring legal action, breaking ties with rng."""
@@ -122,15 +123,20 @@ class TunableRolloutPolicy:
         discard=None,
     ) -> float:
         weights = self.weights
+        fantasyland_unit_score = FANTASYLAND_UNIT_SCORE
+        if self.calibrate_fantasyland_value:
+            from ofc_solver.fantasyland_value import estimate_fantasyland_entry_value
+
+            fantasyland_unit_score = ROYALTY_UNIT_SCORE * estimate_fantasyland_entry_value(config)
         score = 0.0
         if board_full(board, config):
             if is_foul(board):
                 return FOUL_SCORE
             score += weights.royalties * ROYALTY_UNIT_SCORE * royalties_for_board(board, config)
             if fantasyland_active and qualifies_to_stay_in_fantasyland(board):
-                score += weights.fantasyland_bonus * FANTASYLAND_UNIT_SCORE
+                score += weights.fantasyland_bonus * fantasyland_unit_score
             elif not fantasyland_active and qualifies_for_fantasyland(board):
-                score += weights.fantasyland_bonus * FANTASYLAND_UNIT_SCORE
+                score += weights.fantasyland_bonus * fantasyland_unit_score
         else:
             survivability_penalty, _ = _survivability_penalty(board, config=config)
             score -= weights.survivability * survivability_penalty
