@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import random
+from dataclasses import replace
 from typing import Callable, NamedTuple
 
 from ofc.actions import GameAction
@@ -326,11 +327,13 @@ def _rank_actions(
     if len(scenario_seeds) != rollouts_per_action:
         raise ValueError("scenario_seeds length must equal rollouts_per_action")
     estimates = []
+    values_by_index: dict[int, tuple[float, ...]] = {}
     candidate_by_index = {} if candidates is None else {candidate.action_index: candidate for candidate in candidates}
     effective_indices = action_indices or tuple(range(len(actions)))
     for action_index, action in zip(effective_indices, actions, strict=True):
         evaluations = tuple(evaluate_fn(action, seed) for seed in scenario_seeds)
         values = tuple(evaluation.value for evaluation in evaluations)
+        values_by_index[action_index] = values
         late_results = tuple(
             evaluation.late_search
             for evaluation in evaluations
@@ -347,7 +350,34 @@ def _rank_actions(
                 late_search_results=late_results,
             )
         )
-    return tuple(sorted(estimates, key=lambda estimate: (-estimate.mean_value, estimate.action_index)))
+    ranked = tuple(sorted(estimates, key=lambda estimate: (-estimate.mean_value, estimate.action_index)))
+    if not ranked:
+        return ranked
+    # Compare every action with the selected leader on identical scenario indices.
+    # This is a descriptive post-selection interval, not a selection-adjusted CI.
+    leader_values = values_by_index[ranked[0].action_index]
+    annotated = []
+    for estimate in ranked:
+        differences = tuple(
+            value - leader_value
+            for value, leader_value in zip(
+                values_by_index[estimate.action_index], leader_values, strict=True
+            )
+        )
+        gap = sum(differences) / len(differences)
+        if len(differences) > 1:
+            variance = sum((value - gap) ** 2 for value in differences) / (len(differences) - 1)
+            half_width = 1.96 * math.sqrt(variance / len(differences))
+            lower, upper = gap - half_width, gap + half_width
+        else:
+            lower = upper = None
+        annotated.append(replace(
+            estimate,
+            paired_ev_gap_to_top=gap,
+            paired_ev_ci_lower_to_top=lower,
+            paired_ev_ci_upper_to_top=upper,
+        ))
+    return tuple(annotated)
 
 
 def _root_risk_fn(
