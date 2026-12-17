@@ -70,7 +70,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .diffbtn{text-align:left;padding:13px 15px;background:#0d1628;border:1px solid var(--line);border-radius:12px;color:var(--text);cursor:pointer}
 .diffbtn:hover{border-color:var(--accent)}
 .diffbtn b{display:block;font-size:15px}.diffbtn small{color:var(--muted)}
-.actionbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;justify-content:center;gap:10px;padding:10px 14px;background:#0b1224ee;border-top:1px solid var(--line);backdrop-filter:blur(6px)}
+.actionbar{display:flex;position:static;justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-top:14px;padding:0;background:transparent;border:0;backdrop-filter:none}
 .actionbar button{flex:1;max-width:220px}
 details.coach{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#0d1628}
 details.coach summary{cursor:pointer;padding:12px 16px;font-weight:800;list-style:none}
@@ -78,6 +78,7 @@ details.coach summary::-webkit-details-marker{display:none}
 details.coach .inner{padding:0 16px 14px}
 @media(max-width:900px){
 main{grid-template-columns:1fr;margin-top:14px;padding-bottom:110px}
+.actionbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;justify-content:center;gap:10px;flex-wrap:nowrap;margin:0;padding:10px 14px;background:#0b1224ee;border-top:1px solid var(--line);backdrop-filter:blur(6px)}
 .actionbar.show{display:flex}
 .card{width:40px;height:56px}
 .lane{grid-template-columns:70px 1fr}
@@ -107,6 +108,11 @@ main{grid-template-columns:1fr;margin-top:14px;padding-bottom:110px}
 <div class="draw" id="draw"></div>
 <p class="note" id="instruction">Выберите уровень сложности и начните матч.</p>
 <details class="coach" id="coachBox"><summary>✦ Анализ хода (EV, риск, уверенность)</summary><div class="inner" id="evList"></div></details>
+<div class="actionbar" id="actionBar">
+<button id="coachBtn" class="secondary" disabled>✦ Анализ хода</button>
+<button id="playBestBtn" class="gold" disabled>Лучший ход</button>
+<button id="confirmBtn" disabled>Подтвердить</button>
+</div>
 </div>
 </div>
 </section>
@@ -128,11 +134,6 @@ main{grid-template-columns:1fr;margin-top:14px;padding-bottom:110px}
 <div class="panel" id="archivePanel" style="display:none"><div class="step">Архив</div><h2>Статистика по уровням</h2><div id="archiveList"></div></div>
 </aside>
 </main>
-<div class="actionbar" id="actionBar">
-<button id="coachBtn" class="secondary">✦ Анализ хода</button>
-<button id="playBestBtn" class="gold">Лучший ход</button>
-<button id="confirmBtn">Подтвердить</button>
-</div>
 <div class="overlay" id="startOverlay"><div class="panel">
 <div class="step">Новый матч</div><h2>Выберите уровень сложности</h2>
 <div class="diffgrid" id="diffGrid"></div>
