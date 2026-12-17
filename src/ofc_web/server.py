@@ -22,6 +22,7 @@ from ofc.transitions import apply_action, legal_actions, validate_action
 from ofc_analysis.action_codec import decode_action
 from ofc_analysis.observation import project_observation
 from ofc_analysis.play import set_current_private_draw
+from ofc_solver.empirical_opponent import append_decision
 from ofc_solver.monte_carlo import rank_actions_from_observation
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +31,7 @@ SESSIONS: dict[str, GameState] = {}
 LOCK = threading.RLock()
 HERO = PlayerId.PLAYER_0
 OPPONENT = PlayerId.PLAYER_1
+DECISION_LOG_PATH: Path | None = None
 
 
 def _cards(cards: tuple[Card, ...]) -> list[str]:
@@ -239,6 +241,12 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("action object is required")
         action: GameAction = decode_action(action_value)
         validate_action(state, action)
+        decision_recorded = False
+        if DECISION_LOG_PATH is not None:
+            # This route accepts only hero decisions; opponent private cards and
+            # simulated opponent actions are deliberately never exported.
+            append_decision(DECISION_LOG_PATH, state, action, session_id=session_id)
+            decision_recorded = True
         state = apply_action(state, action)
         state = _simulate_opponent_until_hero(state, seed=body.get("seed"))
         if state.phase == HandPhase.SHOWDOWN:
@@ -255,7 +263,11 @@ class Handler(BaseHTTPRequestHandler):
             score = None
         with LOCK:
             SESSIONS[session_id] = state
-        self._send(200, {"state": _state_view(state, session_id), "showdown_score": score})
+        self._send(200, {
+            "state": _state_view(state, session_id),
+            "showdown_score": score,
+            "decision_recorded": decision_recorded,
+        })
 
 
 def main() -> None:
@@ -264,10 +276,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run the local Pineapple OFC browser trainer")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--decision-log",
+        type=Path,
+        default=None,
+        help="Append player-visible hero decisions to this JSONL file (disabled by default)",
+    )
     args = parser.parse_args()
+    global DECISION_LOG_PATH
+    DECISION_LOG_PATH = args.decision_log
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Pineapple OFC trainer: http://{args.host}:{args.port}")
     print("Sessions are stored in memory and will be cleared when the server stops.")
+    if DECISION_LOG_PATH is not None:
+        print(f"Hero decision dataset: {DECISION_LOG_PATH.resolve()}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
