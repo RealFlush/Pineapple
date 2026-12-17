@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pineapple OFC · Анализ стола</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--line:#2b3b59;--muted:#91a1bb;--text:#edf3ff;--accent:#70a5ff;--gold:#f2c66d;--red:#ff727c;--green:#62d6a0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3155 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.45 Inter,Segoe UI,Arial,sans-serif}
+header{padding:18px max(20px,calc((100vw - 1180px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+a{color:var(--accent);text-decoration:none}.brand{font-size:20px;font-weight:800}.sub,.note{color:var(--muted);font-size:12px}
+main{max-width:1180px;margin:22px auto;padding:0 20px 50px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(340px,.9fr);gap:18px}
+.panel{background:linear-gradient(145deg,#17233a,#111a2c);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 12px}.step{color:var(--gold);font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+input,select,textarea{width:100%;background:#0d1628;border:1px solid var(--line);border-radius:9px;color:var(--text);padding:10px;font:inherit}
+textarea{min-height:74px;resize:vertical}.row{display:flex;gap:10px;align-items:end}.row>*{flex:1}
+button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#081326;font-weight:800;cursor:pointer}button:disabled{opacity:.4}
+.secondary{background:#263957;color:var(--text);border:1px solid #3a5277}
+.board{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px}.board h3{font-size:12px;margin:0 0 8px;color:var(--gold)}
+.result{padding:11px;border:1px solid var(--line);background:#0d1628;border-radius:10px;margin:8px 0;font-size:13px}
+.result.best{border-color:var(--green)}.metric{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #1c2940;color:var(--muted)}.metric b{color:var(--text)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:11px;color:var(--muted);margin:3px 4px 0 0}
+.pill.ev{color:var(--green);border-color:#2d5b47}.pill.bad{color:var(--red);border-color:#74414f}
+#status{min-height:20px;color:var(--gold);font-size:13px}.hidden{display:none!important}
+@media(max-width:850px){main{grid-template-columns:1fr}.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="brand">PINEAPPLE OFC · АНАЛИЗ СТОЛА</div><div class="sub">Ручной ввод карт и решений соперников · heads-up / 3-max</div></div>
+ <a href="/">← Вернуться к игре против AI</a>
+</header>
+<main>
+<section>
+ <div class="panel">
+  <div class="step">Настройка стола</div><h2>Параметры анализа</h2>
+  <div class="grid">
+   <div><label for="playerCount">Игроков за столом</label><select id="playerCount"><option value="2">2 игрока (heads-up)</option><option value="3">3 игрока (3-max)</option></select></div>
+   <div><label for="phase">Этап раздачи</label><select id="phase"><option value="initial">Стартовые 5 карт</option><option value="draw">Очередной ход (3 карты)</option></select></div>
+   <div><label for="samples">Симуляций на вариант</label><select id="samples"><option value="50">50 · быстро</option><option value="100" selected>100 · обычно</option><option value="300">300 · точнее</option><option value="700">700 · медленно</option></select></div>
+   <div><label for="seed">Seed (для повторяемости)</label><input id="seed" type="number" value="17"></div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="step">Анализируемый игрок</div><h2>Твои карты или карты соперника</h2>
+  <label for="cards">Карты, которые были сданы этому игроку</label>
+  <input id="cards" placeholder="Например: As Kh Qd Jc Ts">
+  <p class="note" id="cardsHelp">5 карт для стартовой расстановки. Все пять нужно разместить.</p>
+  <div id="actorBoard" class="board hidden">
+   <h3>Текущая доска анализируемого игрока (до нового хода)</h3>
+   <div class="grid">
+    <div><label for="actorTop">TOP</label><input id="actorTop" placeholder="As Kh"></div>
+    <div><label for="actorMiddle">MIDDLE</label><input id="actorMiddle" placeholder="9c 2h 3s"></div>
+    <div><label for="actorBottom">BOTTOM</label><input id="actorBottom" placeholder="4c 5d"></div>
+   </div>
+  </div>
+  <div class="board">
+   <h3>Фактическое размещение карт (одна строка: карта ряд)</h3>
+   <label for="placements">Например: As top, Kh middle, Qd bottom</label>
+   <textarea id="placements" placeholder="As top&#10;Kh middle&#10;Qd bottom&#10;Jc bottom&#10;Ts middle"></textarea>
+   <div id="discardWrap" class="hidden" style="margin-top:9px"><label for="discard">Сброшенная карта</label><input id="discard" placeholder="Например: 7d"></div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="step">Открытая информация</div><h2>Доски остальных игроков</h2>
+  <p class="note">Вводи все уже размещённые карты соперников. На стартовой раздаче это их фактические пять карт по рядам. Чтобы оценить ошибку конкретного соперника, выбери его как анализируемого игрока, введи его сданные карты и укажи доски остальных игроков.</p>
+  <div id="opponentBoards"></div>
+ </div>
+ <div class="row"><button id="analyze">Рассчитать EV и ошибки</button><button id="reset" class="secondary">Очистить поля</button></div>
+ <p id="status"></p>
+</section>
+<aside>
+ <div class="panel">
+  <div class="step">Результат</div><h2>Ожидаемая прибыль и качество хода</h2>
+  <div id="summary"><p class="note">Заполни карты, доски соперников и фактический ход, затем запусти анализ.</p></div>
+ </div>
+ <div class="panel">
+  <div class="step">Альтернативы</div><h2>Лучшие варианты размещения</h2>
+  <div id="options"><p class="note">Здесь появятся варианты с EV и стандартной ошибкой.</p></div>
+ </div>
+ <div class="panel">
+  <div class="step">Важно</div><h2>Точность модели</h2>
+  <p class="note">EV — оценка Monte Carlo, а не гарантированный выигрыш. В текущей версии будущие ходы соперников моделируются случайным легальным размещением, а Fantasyland пока не учитывается. Поэтому используйте результат для сравнения решений, а не как точный прогноз итогового счёта.</p>
+ </div>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const rows=["top","middle","bottom"];
+function tokens(id){return $(id).value.trim().split(/\s+/).filter(Boolean)}
+function board(prefix){return {top:tokens(prefix+"Top"),middle:tokens(prefix+"Middle"),bottom:tokens(prefix+"Bottom")}}
+function makeOpponent(index){
+ const box=document.createElement("div");box.className="board";
+ const h=document.createElement("h3");h.textContent="Игрок вне анализа · "+index;box.append(h);
+ const grid=document.createElement("div");grid.className="grid";
+ for(const [row,label] of [["top","TOP"],["middle","MIDDLE"],["bottom","BOTTOM"]]){
+  const wrap=document.createElement("div"),lab=document.createElement("label"),input=document.createElement("input");
+  lab.textContent=label;input.id="opp"+index+row[0].toUpperCase()+row.slice(1);input.placeholder=row==="top"?"As Kh":row==="middle"?"9c 2h 3s":"4c 5d";
+  wrap.append(lab,input);grid.append(wrap)
+ }
+ box.append(grid);return box
+}
+function renderOpponentFields(){
+ const n=Number($("playerCount").value)-1,root=$("opponentBoards");root.textContent="";
+ for(let i=1;i<=n;i++)root.append(makeOpponent(i));
+}
+function syncPhase(){
+ const initial=$("phase").value==="initial";
+ $("actorBoard").classList.toggle("hidden",initial);
+ $("discardWrap").classList.toggle("hidden",initial);
+ $("cardsHelp").textContent=initial?"5 карт для стартовой расстановки. Все пять нужно разместить.":"3 карты на ход: две размещаются, одна сбрасывается.";
+ $("placements").placeholder=initial?"As top\nKh middle\nQd bottom\nJc bottom\nTs middle":"9h top\n8s middle";
+}
+function parsePlacements(){
+ return $("placements").value.split(/\n|,/).map(x=>x.trim()).filter(Boolean).map(line=>{
+  const parts=line.split(/\s+/);if(parts.length!==2)throw new Error("Неверная строка размещения: "+line);
+  return {card:parts[0],row:parts[1].toLowerCase()};
+ });
+}
+function displayBoard(b){return "TOP ["+b.top.join(" ")+"] · MIDDLE ["+b.middle.join(" ")+"] · BOTTOM ["+b.bottom.join(" ")+"]"}
+function showResult(r){
+ $("summary").textContent="";
+ const metrics=[
+  ["Лучший EV",r.best.ev.toFixed(2)+" очков"],
+  ["EV фактического хода",r.actual.ev.toFixed(2)+" очков"],
+  ["Потеряно из-за ошибки",r.ev_lost.toFixed(2)+" EV"],
+  ["Ранг фактического хода",r.best_rank+" из "+r.candidate_count],
+  ["Погрешность лучшего варианта","±"+r.best.stderr.toFixed(2)],
+  ["Симуляций на вариант",String(r.samples_per_option)]
+ ];
+ for(const [k,v] of metrics){const line=document.createElement("div");line.className="metric";const a=document.createElement("span"),b=document.createElement("b");a.textContent=k;b.textContent=v;line.append(a,b);$("summary").append(line)}
+ const p=document.createElement("p");p.className="note";p.textContent="Лучший вариант: "+r.best.board_text;$("summary").append(p);
+ const actual=document.createElement("p");actual.className="note";actual.textContent="Фактический вариант: "+r.actual.board_text+(r.actual.discard?" · сброс "+r.actual.discard:"");$("summary").append(actual);
+ const perspective=document.createElement("p");perspective.className="note";perspective.textContent=r.perspective;$("summary").append(perspective);
+ $("options").textContent="";
+ r.options.forEach((o,i)=>{
+  const div=document.createElement("div");div.className="result"+(i===0?" best":"");
+  const strong=document.createElement("b");strong.textContent="#"+(i+1)+" · EV "+(o.ev>0?"+":"")+o.ev.toFixed(2);div.append(strong);
+  const stats=document.createElement("div");stats.innerHTML='<span class="pill ev">±'+o.stderr.toFixed(2)+'</span>'+(o.discard?'<span class="pill bad">сброс '+o.discard+'</span>':"");div.append(stats);
+  const boardText=document.createElement("p");boardText.className="note";boardText.textContent=o.board_text;div.append(boardText);$("options").append(div);
+ });
+ r.model_limitations.forEach(x=>{const p=document.createElement("p");p.className="note";p.textContent="• "+x;$("summary").append(p)})
+}
+async function analyze(){
+ try{
+  $("analyze").disabled=true;$("status").textContent="Solver рассчитывает варианты…";
+  const phase=$("phase").value,playerCount=Number($("playerCount").value),n=playerCount-1;
+  const opponents=[];for(let i=1;i<=n;i++)opponents.push(board("opp"+i));
+  const body={
+   player_count:playerCount,phase,cards:tokens("cards"),
+   board:phase==="initial"?{top:[],middle:[],bottom:[]}:board("actor"),
+   opponents,actual:{placements:parsePlacements(),discard:phase==="draw"?$("discard").value.trim():null},
+   n_sims:Number($("samples").value),seed:Number($("seed").value)
+  };
+  const response=await fetch("/api/table/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"HTTP "+response.status);
+  showResult(data);$("status").textContent="Расчёт завершён.";
+ }catch(e){$("status").textContent="Ошибка: "+e.message}
+ finally{$("analyze").disabled=false}
+}
+$("playerCount").onchange=renderOpponentFields;
+$("phase").onchange=syncPhase;
+$("analyze").onclick=analyze;
+$("reset").onclick=()=>{document.querySelectorAll("input,textarea").forEach(x=>{if(x.id==="seed")return;x.value=""});$("summary").innerHTML='<p class="note">Заполни поля и запусти анализ.</p>';$("options").innerHTML="";$("status").textContent=""};
+renderOpponentFields();syncPhase();
+</script>
+</body></html>
