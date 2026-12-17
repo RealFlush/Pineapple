@@ -50,6 +50,11 @@ class MoveEstimate:
     final_draw_total_value: float = 0.0
     final_draw_continuation_reason: str | None = None
     final_draw_continuation_runtime_seconds: float = 0.0
+    # Candidate-minus-leader EV on paired CRN scenarios. The interval is
+    # descriptive after selecting the leader and is not selection-adjusted.
+    paired_ev_gap_to_top: float | None = None
+    paired_ev_ci_lower_to_top: float | None = None
+    paired_ev_ci_upper_to_top: float | None = None
 
 
 @dataclass(frozen=True)
