@@ -9,7 +9,7 @@ from ofc.transitions import apply_action
 from ofc_solver.heuristic_policy import HeuristicRolloutPolicy
 from ofc_solver.selfplay import play_hand, play_match, policy_from_name, summarize_hands
 from ofc_solver.tunable_policy import TunableRolloutPolicy, TunableWeights, WEIGHT_FIELDS
-from ofc_solver.weight_tuner import mutate_weights, tune_weights, TuningConfig
+from ofc_solver.weight_tuner import evaluate_paired_advantage, mutate_weights, tune_weights, TuningConfig
 
 
 class TunablePolicyTests(unittest.TestCase):
@@ -122,6 +122,64 @@ class WeightTunerTests(unittest.TestCase):
             self.assertGreaterEqual(getattr(result.champion, name), 0.05)
         accepted = [entry for entry in result.history if entry.accepted]
         self.assertEqual(result.champion, accepted[-1].candidate if accepted else TunableWeights())
+
+    def test_paired_evaluation_reports_rates_in_range(self) -> None:
+        evaluation = evaluate_paired_advantage(
+            TunableWeights(),
+            TunableWeights(),
+            hands=2,
+            seed="paired-check",
+            fantasyland_bottom_options=4,
+        )
+        self.assertIsInstance(evaluation.advantage, float)
+        for rate in (
+            evaluation.candidate_foul_rate,
+            evaluation.champion_foul_rate,
+            evaluation.candidate_fantasyland_rate,
+            evaluation.champion_fantasyland_rate,
+        ):
+            self.assertTrue(0.0 <= rate <= 1.0)
+
+    def test_tuning_with_multiple_evals_reports_confidence_interval(self) -> None:
+        result = tune_weights(
+            TuningConfig(
+                hands_per_eval=2,
+                iterations=1,
+                evals_per_iteration=2,
+                seed="tuner-ci",
+                fantasyland_bottom_options=4,
+            )
+        )
+        entry = result.history[0]
+        self.assertIsNotNone(entry.ci_lower)
+        self.assertIsNotNone(entry.ci_upper)
+        self.assertLessEqual(entry.ci_lower, entry.mean_paired_advantage)
+        self.assertGreaterEqual(entry.ci_upper, entry.mean_paired_advantage)
+
+    def test_tuning_validation_gate_runs_before_promotion(self) -> None:
+        result = tune_weights(
+            TuningConfig(
+                hands_per_eval=2,
+                iterations=1,
+                validation_hands=2,
+                seed="tuner-validation",
+                fantasyland_bottom_options=4,
+            )
+        )
+        entry = result.history[0]
+        if entry.validation_advantage is not None:
+            self.assertTrue(entry.accepted)
+
+    def test_step_size_stays_bounded(self) -> None:
+        result = tune_weights(
+            TuningConfig(
+                hands_per_eval=2,
+                iterations=3,
+                seed="tuner-sigma",
+                fantasyland_bottom_options=4,
+            )
+        )
+        self.assertTrue(0.01 <= result.final_sigma <= 1.0)
 
 
 if __name__ == "__main__":
