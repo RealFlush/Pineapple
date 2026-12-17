@@ -116,6 +116,21 @@ champion-versus-defaults match to the output JSON. Foul and cross-row ordering
 penalties stay fixed, so the tuner can never train the policy toward fouled
 boards.
 
+## Play Against The AI (Web)
+
+The repository includes a browser match mode: you play heads-up Pineapple
+against a solver-driven bot with automatic dealing, multi-hand scoring,
+Fantasyland, difficulty levels (easy / medium / hard / pro), an EV coach, and
+post-match decision statistics.
+
+```bash
+python3 -m pip install -e .
+python3 -m ofc_web.server
+```
+
+Open http://127.0.0.1:8765 and choose a difficulty. See `web/README.md` for the
+match API and the coach endpoints.
+
 ## Play One Hand Interactively
 
 Use `play-hand` to play one hand from a single hero seat. Hero turns show the top 3 solver suggestions;
