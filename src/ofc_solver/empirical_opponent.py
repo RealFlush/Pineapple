@@ -15,7 +15,7 @@ from typing import Iterable, Mapping
 from ofc.actions import GameAction
 from ofc.board import RowName, row_capacity_remaining
 from ofc.cards import Card
-from ofc.state import GameState, HandPhase, get_player
+from ofc.state import GameState, HandPhase, PlayerId, get_player
 from ofc.transitions import legal_actions
 from ofc_analysis.observation import project_observation
 from ofc_solver.opponent_model import PopulationOpponentPolicy
@@ -46,7 +46,7 @@ def decision_record(state: GameState, action: GameAction) -> DecisionRecord:
     """Build a training record from the acting player's information only."""
     if state.phase not in {HandPhase.INITIAL_DEAL, HandPhase.DRAW, HandPhase.FANTASYLAND_SET}:
         raise ValueError(f"Cannot record a decision during {state.phase.value}")
-    if str(action.player_id) != state.acting_player.value:
+    if PlayerId(action.player_id) != state.acting_player:
         raise ValueError("Action player must be the acting player")
     observation = project_observation(state, state.acting_player)
     draw = observation.own_private_draw
