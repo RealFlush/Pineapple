@@ -112,7 +112,7 @@ class EmpiricalOpponentPolicy:
     actions and backs off from exact context to occupancy and then street.
     """
     records: tuple[DecisionRecord, ...]
-    smoothing: float = 2.0
+    smoothing: float = 0.25
     fallback: RolloutPolicy | None = None
 
     def __post_init__(self) -> None:
@@ -129,10 +129,13 @@ class EmpiricalOpponentPolicy:
             self.fallback = PopulationOpponentPolicy()
 
     @classmethod
-    def from_jsonl(cls, path: str | Path, *, smoothing: float = 2.0) -> "EmpiricalOpponentPolicy":
+    def from_jsonl(cls, path: str | Path, *, smoothing: float = 0.25) -> "EmpiricalOpponentPolicy":
         return cls(load_decisions(path), smoothing=smoothing)
 
     def choose_action(self, state: GameState, *, rng: random.Random) -> GameAction:
+        # Fantasyland has a combinatorial action space; retain its bounded sampler.
+        if state.phase == HandPhase.FANTASYLAND_SET:
+            return self.fallback.choose_action(state, rng=rng)  # type: ignore[union-attr]
         legal = tuple(legal_actions(state))
         if not legal:
             raise ValueError(f"No legal actions during {state.phase.value}")
