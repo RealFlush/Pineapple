@@ -97,6 +97,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         train, validation = split_by_session(
             records, validation_fraction=args.validation_fraction, seed=args.seed
         )
+        Path(args.train).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.validation).parent.mkdir(parents=True, exist_ok=True)
         write_decisions(args.train, train)
         write_decisions(args.validation, validation)
         print(json.dumps({
