@@ -62,6 +62,41 @@ class SolverMonteCarloTest(unittest.TestCase):
         self.assertEqual(2, len(observed))
         self.assertEqual([scenario_seeds, scenario_seeds], list(observed.values()))
 
+    def test_rank_actions_reports_paired_ev_gap_and_confidence_interval(self) -> None:
+        state = solver_final_draw_state(enters_fantasyland=False)
+        actions = tuple(legal_actions(state))[:2]
+        scenario_seeds = (11, 22, 33, 44)
+
+        def evaluate(action, scenario_seed: int) -> _ActionEvaluation:
+            # First action is consistently better; both share scenario noise.
+            action_index = actions.index(action)
+            noise = float(scenario_seed % 7)
+            return _ActionEvaluation(noise + (2.0 if action_index == 0 else 0.0))
+
+        ranked = _rank_actions(
+            actions,
+            rollouts_per_action=len(scenario_seeds),
+            scenario_seeds=scenario_seeds,
+            evaluate_fn=evaluate,
+        )
+        self.assertEqual(0.0, ranked[0].paired_ev_gap_to_top)
+        self.assertAlmostEqual(-2.0, ranked[1].paired_ev_gap_to_top)
+        self.assertIsNotNone(ranked[1].paired_ev_ci_lower_to_top)
+        self.assertIsNotNone(ranked[1].paired_ev_ci_upper_to_top)
+        self.assertLess(ranked[1].paired_ev_ci_upper_to_top, 0.0)
+
+    def test_rank_actions_single_sample_has_no_confidence_interval(self) -> None:
+        state = solver_final_draw_state(enters_fantasyland=False)
+        actions = tuple(legal_actions(state))[:2]
+        ranked = _rank_actions(
+            actions,
+            rollouts_per_action=1,
+            scenario_seeds=(101,),
+            evaluate_fn=lambda action, seed: _ActionEvaluation(float(seed % 2)),
+        )
+        self.assertIsNone(ranked[0].paired_ev_ci_lower_to_top)
+        self.assertIsNone(ranked[1].paired_ev_ci_upper_to_top)
+
     def test_rank_actions_fixed_seed_is_repeatable(self) -> None:
         state = solver_final_draw_state(enters_fantasyland=True)
 
