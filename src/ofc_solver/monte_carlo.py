@@ -35,6 +35,7 @@ from ofc_solver.sampler import sample_state
 class _ActionEvaluation(NamedTuple):
     value: float
     late_search: LateSearchResult | None = None
+    rollout: RolloutResult | None = None
 
 
 def rank_actions_from_state(
@@ -56,8 +57,15 @@ def rank_actions_from_state(
     recommended_root_risk: bool = True,
     recommended_initial_early_search: bool = True,
     recommended_final_draw_auto: bool = True,
+    opponent_policy: RolloutPolicy | None = None,
 ) -> MoveAnalysis:
-    """Rank legal root actions from an exact engine state."""
+    """Rank legal root actions from an exact engine state.
+
+    When ``opponent_policy`` is set, simulated opponent decisions in every
+    rollout come from that policy instead of the root player's policy, so EV
+    is estimated against the modeled opponent rather than against the root
+    policy playing both seats.
+    """
 
     _validate_rank_request(state.phase, state.acting_player, observer, rollouts_per_action)
     rng = random.Random(rng_seed)
@@ -101,6 +109,7 @@ def rank_actions_from_state(
             root_player=observer,
             rng=random.Random(_rollout_seed(scenario_seed)),
             policy=rollout_policy,
+            opponent_policy=opponent_policy,
             late_search=late_search,
             late_search_config=effective_late_search_config,
             final_draw_auto_search=effective_final_draw_auto_search,
@@ -164,8 +173,13 @@ def rank_actions_from_observation(
     recommended_root_risk: bool = True,
     recommended_initial_early_search: bool = True,
     recommended_final_draw_auto: bool = True,
+    opponent_policy: RolloutPolicy | None = None,
 ) -> MoveAnalysis:
-    """Rank legal root actions from an observer-facing information set."""
+    """Rank legal root actions from an observer-facing information set.
+
+    When ``opponent_policy`` is set, simulated opponent decisions in every
+    rollout come from that policy instead of the root player's policy.
+    """
 
     _validate_rank_request(observation.phase, observation.acting_player, observation.observer, rollouts_per_action)
     rng = random.Random(rng_seed)
@@ -210,6 +224,7 @@ def rank_actions_from_observation(
             root_player=observation.observer,
             rng=random.Random(_rollout_seed(scenario_seed)),
             policy=rollout_policy,
+            opponent_policy=opponent_policy,
             late_search=late_search,
             late_search_config=effective_late_search_config,
             final_draw_auto_search=effective_final_draw_auto_search,
@@ -348,6 +363,11 @@ def _rank_actions(
                 root_risk=root_risk,
                 candidate=candidate_by_index.get(action_index),
                 late_search_results=late_results,
+                rollouts=tuple(
+                    evaluation.rollout
+                    for evaluation in evaluations
+                    if evaluation.rollout is not None
+                ),
             )
         )
     ranked = tuple(sorted(estimates, key=lambda estimate: (-estimate.mean_value, estimate.action_index)))
@@ -396,12 +416,38 @@ def _estimate(
     root_risk: RootActionRiskAssessment | None = None,
     candidate: EarlySearchCandidate | None = None,
     late_search_results: tuple[LateSearchResult, ...] = (),
+    rollouts: tuple[RolloutResult, ...] = (),
 ) -> MoveEstimate:
     mean_value = sum(values) / len(values)
     variance = sum((value - mean_value) ** 2 for value in values) / len(values)
     risk_score = 0.0 if root_risk is None else root_risk.contribution
     pattern_score = 0.0 if candidate is None else candidate.pattern_score
     final_score = mean_value + risk_score
+    root_foul_probability = (
+        sum(1 for rollout in rollouts if rollout.root_player_fouled) / len(rollouts)
+        if rollouts
+        else None
+    )
+    opponent_foul_probability = (
+        sum(1 for rollout in rollouts if rollout.opponent_fouled) / len(rollouts)
+        if rollouts
+        else None
+    )
+    fantasyland_probability = (
+        sum(1 for rollout in rollouts if rollout.root_player_next_fantasyland) / len(rollouts)
+        if rollouts
+        else None
+    )
+    opponent_fantasyland_probability = (
+        sum(1 for rollout in rollouts if rollout.opponent_next_fantasyland) / len(rollouts)
+        if rollouts
+        else None
+    )
+    mean_root_royalties = (
+        sum(rollout.root_player_royalties for rollout in rollouts) / len(rollouts)
+        if rollouts
+        else None
+    )
     late_modes = {result.mode for result in late_search_results}
     fallback_reasons = tuple(
         reason
@@ -458,6 +504,11 @@ def _estimate(
         final_draw_continuation_runtime_seconds=sum(
             result.continuation_runtime_seconds for result in late_search_results
         ),
+        root_foul_probability=root_foul_probability,
+        opponent_foul_probability=opponent_foul_probability,
+        fantasyland_probability=fantasyland_probability,
+        opponent_fantasyland_probability=opponent_fantasyland_probability,
+        mean_root_royalties=mean_root_royalties,
     )
 
 
@@ -475,6 +526,7 @@ def _evaluate_root_action(
     root_player: PlayerId,
     rng: random.Random,
     policy: RolloutPolicy,
+    opponent_policy: RolloutPolicy | None = None,
     late_search: bool,
     late_search_config: LateSearchConfig,
     final_draw_auto_search: bool,
@@ -506,8 +558,9 @@ def _evaluate_root_action(
         root_player=root_player,
         rng=rng,
         policy=policy,
+        opponent_policy=opponent_policy,
     )
-    return _ActionEvaluation(value=rollout.total_value)
+    return _ActionEvaluation(value=rollout.total_value, rollout=rollout)
 
 
 __all__ = ["rank_actions_from_observation", "rank_actions_from_state"]

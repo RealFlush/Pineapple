@@ -124,6 +124,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 recommended_root_risk=args.recommended_root_risk,
                 recommended_initial_early_search=args.recommended_initial_early_search,
                 recommended_final_draw_auto=args.recommended_final_draw_auto,
+                opponent_policy=(
+                    policy_from_name(args.opponent_policy) if args.opponent_policy else None
+                ),
             )
             output = render_move_analysis(analysis, as_json=args.as_json)
             _emit(output, as_json=args.as_json)
@@ -378,6 +381,12 @@ def _build_parser() -> argparse.ArgumentParser:
     solve_move.add_argument("--rollouts", type=int, required=True)
     solve_move.add_argument("--seed", required=True)
     solve_move.add_argument("--policy", choices=POLICY_NAMES, default="random")
+    solve_move.add_argument(
+        "--opponent-policy",
+        choices=POLICY_NAMES,
+        default=None,
+        help="Policy simulated for the opponent's rollout decisions; default plays the root policy in both seats.",
+    )
     solve_move.add_argument("--root-action-risk", action="store_true", help="Apply root-only risk scoring.")
     solve_move.add_argument(
         "--root-action-risk-config",
