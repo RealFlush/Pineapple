@@ -8,7 +8,7 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3155 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.45 Inter,Segoe UI,Arial,sans-serif}
 header{padding:20px max(20px,calc((100vw - 1240px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{font-size:20px;font-weight:800;letter-spacing:.3px}.brand span{color:var(--accent)}.sub{color:var(--muted);font-size:12px}
-main{max-width:1240px;margin:24px auto;padding:0 20px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,.9fr);gap:20px}
+main{max-width:1240px;margin:24px auto;padding:0 20px 90px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,.9fr);gap:20px}
 .panel{background:linear-gradient(145deg,#17233a,#111a2c);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 16px 40px #0003}
 h2{font-size:17px;margin:0 0 14px}.rowhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 .step{color:var(--gold);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
@@ -20,13 +20,12 @@ h2{font-size:17px;margin:0 0 14px}.rowhead{display:flex;justify-content:space-be
 .slots{display:flex;gap:7px;flex-wrap:wrap;min-height:66px;align-items:center}
 .slot{width:45px;height:62px;border:1px dashed #425575;border-radius:8px;display:grid;place-items:center;color:#637795;font-size:11px;background:#111d31;cursor:pointer}
 .slot:hover{border-color:var(--accent);color:var(--accent)}
-.card{width:45px;height:62px;border-radius:8px;background:#f4f6fb;color:#172033;display:flex;flex-direction:column;justify-content:space-between;padding:5px 6px;font-weight:800;box-shadow:0 3px 8px #0005;user-select:none;transition:.12s}
+.card{width:45px;height:62px;border-radius:8px;background:#f4f6fb;color:#172033;display:flex;flex-direction:column;justify-content:space-between;padding:5px 6px;font-weight:800;box-shadow:0 3px 8px #0005;user-select:none;transition:transform .12s,box-shadow .12s;touch-action:manipulation}
 .card.red{color:#d9364d}.card .rank{font-size:17px;line-height:1}.card .suit{font-size:17px;align-self:flex-end;line-height:1}
 .card.clickable{cursor:pointer}.card.clickable:hover{outline:2px solid var(--accent)}
 .card.selected{outline:3px solid var(--accent);transform:translateY(-4px)}
 .card.pending{outline:2px solid var(--gold);cursor:pointer}
 .card.discardable{outline:2px dashed var(--red);cursor:pointer}
-.card.dim{opacity:.45}
 .draw-area{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .draw{display:flex;gap:9px;flex-wrap:wrap;min-height:72px;align-items:center}
 button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#081326;font-weight:800;cursor:pointer}
@@ -40,12 +39,18 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .status strong{color:var(--gold)}
 .statline{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;padding:4px 0}.statline b{color:var(--text)}
 .ev-list{display:grid;gap:8px;margin-top:12px}
-.ev-item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;background:#0d1628;border:1px solid var(--line);border-radius:10px;font-size:12px}
+.ev-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px;background:#0d1628;border:1px solid var(--line);border-radius:10px;font-size:12px}
 .ev-item.best{border-color:var(--green)}
-.ev-rank{color:var(--gold);font-weight:800}
-.ev-value{font-weight:800;color:var(--green);white-space:nowrap;text-align:right}
-.ev-detail{color:var(--muted);margin-top:3px}
-.ev-item button{padding:5px 10px;font-size:11px;margin-top:6px}
+.ev-desc{font-weight:700;margin-bottom:4px;overflow-wrap:anywhere}
+.ev-stats{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.pill{border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted);font-size:11px;white-space:nowrap}
+.pill.ev{color:var(--green);border-color:#2d5b47}
+.pill.warn{color:var(--gold);border-color:#6d5a33}
+.pill.bad{color:var(--red);border-color:#74414f}
+.ev-apply{padding:6px 12px;font-size:11px;margin-top:6px}
+.conf{display:inline-block;font-size:10px;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:1px}
+.conf.decided{color:var(--green);border:1px solid #2d5b47}
+.conf.tossup{color:var(--gold);border:1px solid #6d5a33}
 .toast{min-height:22px;color:var(--gold);font-size:13px;margin-top:10px}
 .histline{display:grid;grid-template-columns:34px 1fr 1fr auto;gap:8px;font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid #1c2940}
 .histline b{color:var(--text)}
@@ -53,8 +58,9 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .tag{font-size:10px;border-radius:99px;padding:1px 7px;border:1px solid var(--line);color:var(--muted)}
 .tag.fl{color:var(--gold);border-color:#6d5a33}
 .tag.foul{color:var(--red);border-color:#74414f}
-.worst{font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid #1c2940}
+.worst{font-size:12px;color:var(--muted);padding:7px 0;border-bottom:1px solid #1c2940}
 .worst b{color:var(--red)}
+.worst .why{color:var(--muted);margin-top:3px}
 .spinner{display:inline-block;width:14px;height:14px;border:2px solid #3a5277;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .overlay{position:fixed;inset:0;background:#060a14cc;display:none;place-items:center;z-index:50}
@@ -64,7 +70,19 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .diffbtn{text-align:left;padding:13px 15px;background:#0d1628;border:1px solid var(--line);border-radius:12px;color:var(--text);cursor:pointer}
 .diffbtn:hover{border-color:var(--accent)}
 .diffbtn b{display:block;font-size:15px}.diffbtn small{color:var(--muted)}
-@media(max-width:900px){main{grid-template-columns:1fr;margin-top:14px}}
+.actionbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;justify-content:center;gap:10px;padding:10px 14px;background:#0b1224ee;border-top:1px solid var(--line);backdrop-filter:blur(6px)}
+.actionbar button{flex:1;max-width:220px}
+details.coach{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#0d1628}
+details.coach summary{cursor:pointer;padding:12px 16px;font-weight:800;list-style:none}
+details.coach summary::-webkit-details-marker{display:none}
+details.coach .inner{padding:0 16px 14px}
+@media(max-width:900px){
+main{grid-template-columns:1fr;margin-top:14px;padding-bottom:110px}
+.actionbar.show{display:flex}
+.card{width:40px;height:56px}
+.lane{grid-template-columns:70px 1fr}
+.slots{min-height:58px}
+}
 </style></head>
 <body>
 <header><div><div class="brand">PINEAPPLE <span>OFC</span></div><div class="sub">Игра против AI · solver-based соперник</div></div>
@@ -87,13 +105,7 @@ button:disabled{opacity:.35;cursor:not-allowed}
 <div class="rowhead"><h2 id="drawTitle">Карты хода</h2><span class="sub" id="progress"></span></div>
 <div class="draw" id="draw"></div>
 <p class="note" id="instruction">Выберите уровень сложности и начните матч.</p>
-<div id="evList" class="ev-list"></div>
-<div class="actions">
-<button id="coachBtn" class="secondary" disabled>✦ Анализ хода (EV)</button>
-<button id="playBestBtn" class="gold" disabled>Сыграть лучший ход</button>
-<button id="confirmBtn" disabled>Подтвердить ход</button>
-</div>
-<div class="toast" id="toast"></div>
+<details class="coach" id="coachBox"><summary>✦ Анализ хода (EV, риск, уверенность)</summary><div class="inner" id="evList"></div></details>
 </div>
 </div>
 </section>
@@ -109,15 +121,21 @@ button:disabled{opacity:.35;cursor:not-allowed}
 <div class="panel"><div class="step">Coach</div><h2>Качество решений</h2>
 <div class="statline"><span>Лучших решений</span><b id="bestRateStat">—</b></div>
 <div id="worstList"></div>
-<p class="note">Включите «Анализ хода» перед ходом: каждое решение сравнивается с лучшим вариантом по EV.</p>
+<p class="note">Включите «Анализ хода» перед ходом: каждое решение сравнивается с лучшим вариантом по EV на сервере.</p>
 </div>
 <div class="panel"><div class="step">История</div><h2>Раздачи</h2><div id="histList"><p class="note">Пока пусто.</p></div></div>
+<div class="panel" id="archivePanel" style="display:none"><div class="step">Архив</div><h2>Статистика по уровням</h2><div id="archiveList"></div></div>
 </aside>
 </main>
+<div class="actionbar" id="actionBar">
+<button id="coachBtn" class="secondary">✦ Анализ хода</button>
+<button id="playBestBtn" class="gold">Лучший ход</button>
+<button id="confirmBtn">Подтвердить</button>
+</div>
 <div class="overlay" id="startOverlay"><div class="panel">
 <div class="step">Новый матч</div><h2>Выберите уровень сложности</h2>
 <div class="diffgrid" id="diffGrid"></div>
-<p class="note">Easy — жадная эвристика. Medium — Monte Carlo. Hard — MC + модель соперника. Pro — максимальный бюджет поиска.</p>
+<p class="note">Easy — жадная эвристика. Medium — Monte Carlo против модели популяции. Hard — расширенный поиск. Pro — адаптивный бюджет с углублением лидеров и детальной оценкой Fantasyland.</p>
 <button id="closeOverlay" class="secondary" style="margin-top:10px">Отмена</button>
 </div></div>
 <script>
@@ -125,57 +143,57 @@ const $=id=>document.getElementById(id);
 const suits={s:['♠',false],h:['♥',true],d:['♦',true],c:['♣',false]};
 const ROW_CAP={top:3,middle:5,bottom:5};
 const PHASE_LABEL={initial_deal:'Стартовая расстановка (5 карт)',draw:'Ход обмена (2 в ряд, 1 сброс)',fantasyland_set:'Fantasyland: расставьте 13 из 14 карт'};
-let session=null,coach=null,pending=[],discard=null,selected=null,difficulties={};
+let session=null,coach=null,coachVersion=null,pending=[],discard=null,selected=null,difficulties={};
 function cardEl(token,cls=''){const rank=token[0],suit=token[1],meta=suits[suit]||['?',false];
 const e=document.createElement('div');e.className='card '+(meta[1]?'red ':'')+cls;
-e.innerHTML='<span class="rank">'+rank+'</span><span class="suit">'+meta[0]+'</span>';return e}
+const r=document.createElement('span');r.className='rank';r.textContent=rank;
+const s=document.createElement('span');s.className='suit';s.textContent=meta[0];
+e.append(r,s);return e}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function pill(text,cls){return el('span','pill'+(cls?' '+cls:''),text)}
 function toast(msg){$('toast').textContent=msg}
-function thinking(on,text){$('thinking').innerHTML=on?'<span class="spinner"></span>'+text:''}
+function thinking(on,text){$('thinking').textContent=on?(text+'… '):''}
 async function api(path,payload,method='POST'){
 const opt=method==='GET'?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload||{})};
 const r=await fetch(path,opt);const data=await r.json();
 if(!r.ok)throw new Error(data.error||('HTTP '+r.status));return data}
 function renderOpponent(){
-for(const row of ['top','middle','bottom']){const root=$('opp-'+row);root.innerHTML='';
+for(const row of ['top','middle','bottom']){const root=$('opp-'+row);root.textContent='';
 const cards=(session.opponent_board||{})[row]||[];
 for(const t of cards)root.append(cardEl(t));
-for(let i=cards.length;i<ROW_CAP[row];i++){const s=document.createElement('div');s.className='slot';s.textContent='—';root.append(s)}}
-$('oppFl').textContent=session.opponent_fantasyland_active?'FANTASYLAND':'';
-}
+for(let i=cards.length;i<ROW_CAP[row];i++){const s=el('div','slot','—');root.append(s)}}
+$('oppFl').textContent=session.opponent_fantasyland_active?'FANTASYLAND':''}
 function heroRowCards(row){return [...((session.hero_board||{})[row]||[]),...pending.filter(p=>p.row===row).map(p=>p.card)]}
+function isMyTurn(){return session&&session.acting_player==='player_0'&&session.draw&&session.draw.length>0}
+function placementsDone(){return pending.length>=session.expected_placements}
+function needDiscard(){return session.expected_discards>0}
 function renderHero(){
-for(const row of ['top','middle','bottom']){const root=$(row);root.innerHTML='';
+for(const row of ['top','middle','bottom']){const root=$(row);root.textContent='';
 const mine=isMyTurn();
 for(const t of heroRowCards(row)){const isPending=pending.some(p=>p.row===row&&p.card===t);
 const e=cardEl(t,isPending?'pending':'');
 if(isPending)e.onclick=()=>{pending=pending.filter(p=>!(p.row===row&&p.card===t));render()};
 root.append(e)}
-for(let i=heroRowCards(row).length;i<ROW_CAP[row];i++){const s=document.createElement('div');s.className='slot';s.textContent='+';
+for(let i=heroRowCards(row).length;i<ROW_CAP[row];i++){const s=el('div','slot','+');
 if(mine&&selected)s.onclick=()=>place(row);root.append(s)}
 $('lane-'+row).classList.toggle('hero-turn',mine&&!!selected)}
-$('heroFl').textContent=session.hero_fantasyland_active?'FANTASYLAND':'';
-}
-function isMyTurn(){return session&&session.acting_player==='player_0'&&session.draw&&session.draw.length>0}
-function placementsDone(){return pending.length>=session.expected_placements}
-function needDiscard(){return session.expected_discards>0}
+$('heroFl').textContent=session.hero_fantasyland_active?'FANTASYLAND':''}
 function renderDraw(){
-const root=$('draw');root.innerHTML='';
-if(!isMyTurn()){root.innerHTML='<span class="note">'+(session.phase==='showdown'||session.phase==='terminal'?'Раздача завершена.':'Соперник ходит…')+'</span>';return}
+const root=$('draw');root.textContent='';
+if(!isMyTurn()){root.append(el('span','note',session.phase==='showdown'||session.phase==='terminal'?'Раздача завершена.':'Соперник ходит…'));return}
 const placedTokens=new Set(pending.map(p=>p.card));
 const ready=placementsDone();
 for(const token of session.draw){
 if(placedTokens.has(token))continue;
 let cls='clickable';
 if(selected===token)cls+=' selected';
-if(discard===token)cls+=' discardable';
 if(ready&&needDiscard()&&!discard)cls+=' discardable';
 const e=cardEl(token,cls);
 e.onclick=()=>{
-if(ready&&needDiscard()){if(discard===token)discard=null;else{discard=token;selected=null}render();return}
-if(!ready){selected=selected===token?null:token;discard=null;render()}
+if(ready&&needDiscard()){discard=discard===token?null:token;if(discard)selected=null;render();return}
+if(!ready){selected=selected===token?null:token;if(selected)discard=null;render()}
 };
-root.append(e)}
-}
+root.append(e)}}
 function place(row){
 if(!selected)return;
 if(heroRowCards(row).length>=ROW_CAP[row]){toast('В линии '+row.toUpperCase()+' нет мест.');return}
@@ -186,124 +204,181 @@ $('diffLabel').textContent=(difficulties[session.difficulty]||{}).label||session
 $('mainTitle').textContent=isMyTurn()?PHASE_LABEL[session.phase]||'Ваш ход':(session.phase==='showdown'||session.phase==='terminal'?'Раздача завершена':'Соперник ходит…');
 $('progress').textContent=isMyTurn()?('Размещено '+pending.length+' / '+session.expected_placements+(needDiscard()?' · сброс: '+(discard||'—'):'')):'';
 $('instruction').textContent=instruction();
-$('status').innerHTML=statusHtml();
+renderStatusPanel();
 $('scoreStat').textContent=session.hero_total_points+' — '+session.opponent_total_points;
 $('handsStat').textContent=session.hands_played;
 $('headerScore').textContent='Вы '+session.hero_total_points+' : '+session.opponent_total_points+' AI';
 }
+function renderStatusPanel(){
+const box=$('status');box.textContent='';
+const lh=session.last_hand;
+if(lh){
+const line=el('div');
+const strong=el('strong',null,'Раздача '+lh.hand_number+': ');
+line.append(strong);
+line.append(document.createTextNode('вы '+(lh.hero_points>0?'+':'')+lh.hero_points+' (AI '+(lh.opponent_points>0?'+':'')+lh.opponent_points+')'));
+if(lh.hero_fouled)line.append(el('span','tag foul',' фол'));
+if(lh.hero_fantasyland)line.append(el('span','tag fl',' FL'));
+box.append(line)}
+box.append(el('div',null,isMyTurn()?'Ваш ход. '+instruction():'Соперник заверширует свою часть раздачи.'));
+}
 function instruction(){
 if(!isMyTurn())return 'Дождитесь хода соперника.';
-if(!pending.length&&needDiscard()===false&&session.expected_placements===5)return 'Нажмите на карту, затем на свободный слот ряда.';
-if(!placementsDone())return 'Выберите карту и ряд: TOP (3) / MIDDLE (5) / BOTTOM (5). Можно отменить, кликнув по размещённой карте.';
+if(!placementsDone())return 'Выберите карту и ряд: TOP (3) / MIDDLE (5) / BOTTOM (5). Клик по размещённой карте отменяет.';
 if(needDiscard()&&!discard)return 'Выберите карту для сброса.';
 if(needDiscard()&&discard)return 'Сброс: '+discard+'. Подтвердите ход.';
 return 'Подтвердите ход.';
 }
-function statusHtml(){
-const lh=session.last_hand;
-let s='';
-if(lh)s='<strong>Раздача '+lh.hand_number+':</strong> вы '+(lh.hero_points>0?'+':'')+lh.hero_points+
-' (AI '+(lh.opponent_points>0?'+':'')+lh.opponent_points+')'+(lh.hero_fouled?' · ваш фол':'')+(lh.opponent_fouled?' · фол AI':'')+(lh.hero_fantasyland?' · ваш FL':'')+'<br>';
-s+=isMyTurn()?'<strong>Ваш ход.</strong> '+instruction():'Соперник заверширует свою часть раздачи.';
-return s}
+function fmtSigned(v,digits){return (v>0?'+':'')+Number(v).toFixed(digits===undefined?2:digits)}
+function pct(v){return (100*v).toFixed(1)+'%'}
 function renderCoach(){
-const root=$('evList');root.innerHTML='';
-if(!coach||!coach.options||!coach.options.length)return;
-const h=document.createElement('div');h.className='note';h.textContent='Варианты хода (Monte Carlo EV, общие случайные сценарии):';root.append(h);
+const root=$('evList');root.textContent='';
+if(!coach||!coach.options||!coach.options.length){root.append(el('p','note','Нет данных анализа.'));return}
+root.append(el('p','note','Варианты хода · Monte Carlo с общими случайными сценариями · уверен. = статистическая уверенность превосходства лучшего'));
 coach.options.forEach((opt,i)=>{
-const d=document.createElement('div');d.className='ev-item'+(i===0?' best':'');
-const desc=describeOption(opt);
-const stats=[];
-if(opt.mean_value!==undefined)stats.push('EV '+(opt.mean_value>0?'+':'')+Number(opt.mean_value).toFixed(2));
-if(opt.root_foul_probability!==undefined)stats.push('фол '+(100*opt.root_foul_probability).toFixed(1)+'%');
-if(opt.fantasyland_probability!==undefined)stats.push('FL '+(100*opt.fantasyland_probability).toFixed(1)+'%');
-if(opt.mean_root_royalties!==undefined)stats.push('роялти '+(opt.mean_root_royalties>0?'+':'')+Number(opt.mean_root_royalties).toFixed(2));
-if(opt.score!==undefined)stats.push('score '+Number(opt.score).toFixed(2));
-const right=document.createElement('div');right.className='ev-value';right.textContent=stats.slice(0,2).join(' · ');
-const mid=document.createElement('div');mid.innerHTML='<div>'+desc+'</div><div class="ev-detail">'+stats.join(' · ')+'</div>';
-const btn=document.createElement('button');btn.className='secondary';btn.textContent='Применить';
-btn.onclick=()=>submitAction({action_type:opt.action_type,payload:opt.payload},coach);
-d.append(document.createElement('div'),mid,right);mid.append(btn);root.append(d)});
-if(coach.explanation){const n=document.createElement('div');n.className='note';n.textContent=coach.explanation;root.append(n)}
+const d=el('div','ev-item'+(i===0?' best':''));
+const mid=el('div');
+mid.append(el('div','ev-desc',describeOption(opt)+(i===0?' [лучший]':'')));
+const stats=el('div','ev-stats');
+stats.append(pill('EV '+fmtSigned(opt.mean_value),'ev'));
+if(opt.ev_gap_to_top>0.005)stats.append(pill('Δ '+fmtSigned(-opt.ev_gap_to_top),'bad'));
+if(opt.paired_ev_ci_lower_to_top!==undefined&&opt.paired_ev_ci_lower_to_top!==null){
+stats.append(pill('95% CI Δ ['+fmtSigned(opt.paired_ev_ci_lower_to_top)+'; '+fmtSigned(opt.paired_ev_ci_upper_to_top)+']','warn'))}
+if(opt.mean_value_stddev!==undefined&&opt.mean_value_stddev!==null)stats.append(pill('σ '+Number(opt.mean_value_stddev).toFixed(2)));
+if(opt.sample_count!==undefined)stats.append(pill(opt.sample_count+' мир(ов)'));
+if(opt.root_foul_probability!==undefined&&opt.root_foul_probability!==null)stats.append(pill('фол '+pct(opt.root_foul_probability),opt.root_foul_probability>0.3?'bad':''));
+if(opt.fantasyland_probability!==undefined&&opt.fantasyland_probability!==null)stats.append(pill('FL '+pct(opt.fantasyland_probability),'warn'));
+if(opt.mean_root_royalties!==undefined&&opt.mean_root_royalties!==null)stats.append(pill('роялти '+fmtSigned(opt.mean_root_royalties)));
+if(opt.heuristic_score!==undefined)stats.append(pill('форма '+Number(opt.heuristic_score).toFixed(2)));
+mid.append(stats);
+const right=el('div');
+if(i===0){const c=el('span','conf '+(opt.confidence||'tossup'),opt.confidence==='decided'?'уверенно':'близко');right.append(c)}
+const btn=el('button','secondary ev-apply','Применить');
+btn.onclick=()=>submitAction({action_type:opt.action_type,payload:opt.payload},coachVersion);
+right.append(btn);
+d.append(mid,right);root.append(d)});
+if(coach.explanation)root.append(el('p','note',coach.explanation));
 }
 function describeOption(opt){
 const p=opt.payload||{};
 const pl=(p.placements||[]).map(x=>x.row.toUpperCase()+': '+x.card).join(' · ');
-return pl+(p.discard?' · сброс '+p.discard:'')||opt.action_type}
+return (pl+(p.discard?' · сброс '+p.discard:''))||opt.action_type}
 function buildManualAction(){
 const placements=pending.map(p=>({row:p.row,card:p.card}));
 const base={player_id:'player_0',placements};
 if(session.phase==='initial_deal')return {action_type:'place_initial_five',payload:base};
-if(session.phase==='fantasyland_set')return {action_type:'set_fantasyland_hand',payload:{...base,discard}};
-return {action_type:'place_draw',payload:{...base,discard}}}
+if(session.phase==='fantasyland_set')return {action_type:'set_fantasyland_hand',payload:Object.assign({},base,{discard})};
+return {action_type:'place_draw',payload:Object.assign({},base,{discard})}}
 function canConfirm(){return isMyTurn()&&placementsDone()&&(!needDiscard()||!!discard)}
 function updateButtons(){
 const my=isMyTurn();
 $('coachBtn').disabled=!my;
 $('playBestBtn').disabled=!(my&&coach&&coach.best);
 $('confirmBtn').disabled=!canConfirm();
-$('confirmBtn').textContent=needDiscard()&&discard?'Ход: сброс '+discard:'Подтвердить ход';
-}
+$('confirmBtn').textContent=needDiscard()&&discard?'Сброс '+discard:'Подтвердить';
+$('actionBar').classList.toggle('show',!!session)}
 async function loadSummary(){
 try{const s=await api('/api/game/summary',{session_id:session.session_id});
 $('foulStat').textContent=s.hero_foul_count+' / '+s.hands_played;
 $('flStat').textContent=s.hero_fantasyland_count;
 $('evLostStat').textContent=s.decisions_reviewed?Number(s.total_ev_lost).toFixed(2):'—';
 $('bestRateStat').textContent=s.best_decision_rate==null?'—':Math.round(100*s.best_decision_rate)+'% ('+s.decisions_reviewed+')';
-const wl=$('worstList');wl.innerHTML='';
-for(const w of s.worst_decisions||[]){const d=document.createElement('div');d.className='worst';
-d.innerHTML='<b>−'+Number(w.ev_lost).toFixed(2)+' EV</b> · раздача '+w.hand_number+': '+w.chosen_action+' (лучше: '+w.best_action+')';wl.append(d)}
-const hl=$('histList');hl.innerHTML='';
-for(const h of [...s.hand_history].reverse()){const d=document.createElement('div');d.className='histline';
-const cls=h.hero_points>0?'win':h.hero_points<0?'loss':'';
-d.innerHTML='<b>#'+h.hand_number+'</b><span class="'+cls+'"><b>'+(h.hero_points>0?'+':'')+h.hero_points+'</b></span><span>'+(h.opponent_points>0?'+':'')+h.opponent_points+' AI</span>'+
-'<span>'+(h.hero_fantasyland?'<span class="tag fl">FL</span> ':'')+(h.hero_fouled?'<span class="tag foul">ФОЛ</span>':'')+'</span>';
-hl.append(d)}
-if(!s.hand_history.length)hl.innerHTML='<p class="note">Пока пусто.</p>';
+const wl=$('worstList');wl.textContent='';
+for(const w of s.worst_decisions||[]){
+const d=el('div','worst');
+d.append(el('div',null,''));
+d.append(el('b',null,'−'+Number(w.ev_lost).toFixed(2)+' EV'));
+d.append(document.createTextNode(' · раздача '+w.hand_number));
+d.append(el('div',null,'Сделано: '+w.chosen_action));
+d.append(el('div',null,'Лучше: '+w.best_action));
+if(w.best_reasons&&w.best_reasons.length)d.append(el('div','why','Почему: '+w.best_reasons.join(', ')));
+wl.append(d)}
+if(!(s.worst_decisions||[]).length)wl.append(el('p','note','Ошибок пока нет.'));
+const hl=$('histList');hl.textContent='';
+for(const h of [...(s.hand_history||[])].reverse()){
+const d=el('div','histline');
+d.append(el('b',null,'#'+h.hand_number));
+const hp=el('span',h.hero_points>0?'win':h.hero_points<0?'loss':'');hp.append(el('b',null,(h.hero_points>0?'+':'')+h.hero_points));d.append(hp);
+d.append(el('span',null,(h.opponent_points>0?'+':'')+h.opponent_points+' AI'));
+const tags=el('span');
+if(h.hero_fantasyland)tags.append(el('span','tag fl','FL'));
+if(h.hero_fouled)tags.append(el('span','tag foul','ФОЛ'));
+d.append(tags);hl.append(d)}
+if(!(s.hand_history||[]).length)hl.append(el('p','note','Пока пусто.'));
+loadArchive();
 }catch(e){}}
+async function loadArchive(){
+try{const a=await api('/api/game/archive',{});
+if(!a.enabled){$('archivePanel').style.display='none';return}
+$('archivePanel').style.display='';
+const root=$('archiveList');root.textContent='';
+for(const st of a.stats||[]){
+const d=el('div','statline');
+d.append(el('span',null,st.difficulty+' · '+st.matches+' матч(ей)'));
+d.append(el('b',null,fmtSigned(st.hero_mean_points)+' / раздачу'));
+root.append(d);
+const d2=el('div','statline');
+d2.append(el('span',null,'фолы '+pct(st.foul_rate)+' · FL '+pct(st.fantasyland_rate)));
+d2.append(el('b',null,st.best_decision_rate==null?'—':Math.round(100*st.best_decision_rate)+'% лучших'));
+root.append(d2)}
+if(!(a.stats||[]).length)root.append(el('p','note','Завершите раздачу, чтобы накопить статистику.'));
+}catch(e){$('archivePanel').style.display='none'}}
 async function startMatch(difficulty,seed){
-try{thinking(true,'Раздача…');
+try{thinking(true,'Раздача');
 const r=await api('/api/game/start',{difficulty,seed});
 session=r.state;difficulties=r.difficulties||difficulties;
-coach=null;pending=[];discard=null;selected=null;
+coach=null;coachVersion=null;pending=[];discard=null;selected=null;
 $('startOverlay').classList.remove('show');
 toast('Матч начат: '+difficulty+'.');
 render();updateButtons();loadSummary();
 }finally{thinking(false)}}
 async function askCoach(){
-try{thinking(true,'Solver считает варианты…');
+try{thinking(true,'Solver считает варианты');
 coach=await api('/api/game/coach',{session_id:session.session_id});
+coachVersion=coach.coach_version;
+$('coachBox').open=true;
 renderCoach();updateButtons();
 }catch(e){toast('Coach: '+e.message)}finally{thinking(false)}}
-async function submitAction(action,coachSnapshot){
-try{thinking(true,'Соперник думает…');
-const r=await api('/api/game/action',{session_id:session.session_id,action,coach:coachSnapshot||null});
+async function refreshState(){
+try{const r=await api('/api/game/state?session_id='+encodeURIComponent(session.session_id),null,'GET');
+session=r.state;pending=[];discard=null;selected=null;coach=null;coachVersion=null;
+$('evList').textContent='';$('coachBox').open=false;
+render();updateButtons();
+}catch(e){toast('Обновление: '+e.message)}}
+async function submitAction(action,version){
+try{thinking(true,'Соперник думает');
+const payload={session_id:session.session_id,action,expected_version:session.state_version};
+if(version!==null&&version!==undefined)payload.coach_version=version;
+const r=await api('/api/game/action',payload);
 const hadHands=session.hands_played;
 session=r.state;
 if(r.review&&r.review.ev_lost>0.01)toast('Ход принят. Потеряно '+Number(r.review.ev_lost).toFixed(2)+' EV относительно лучшего варианта.');
 else if(r.review)toast('Ход принят: решение совпало с лучшим.');
 else toast('Ход принят.');
-coach=null;pending=[];discard=null;selected=null;
-$('evList').innerHTML='';
-render();updateButtons();
-if(session.hands_played>hadHands)loadSummary();else loadSummary();
+coach=null;coachVersion=null;pending=[];discard=null;selected=null;
+$('evList').textContent='';$('coachBox').open=false;
+render();updateButtons();loadSummary();
+}catch(e){
+if(String(e.message).indexOf('Stale')>=0){toast('Ход устарел — состояние обновлено.');await refreshState()}
+else toast('Ошибка: '+e.message);
 }finally{thinking(false)}}
 function render(){if(!session)return;renderOpponent();renderHero();renderDraw();renderStatus();renderCoach();updateButtons()}
 function showStartOverlay(){
-const grid=$('diffGrid');grid.innerHTML='';
+const grid=$('diffGrid');grid.textContent='';
 const defs=Object.keys(difficulties).length?difficulties:{
 easy:{label:'Легко',description:'Жадная политика без симуляций'},
-medium:{label:'Средне',description:'Monte Carlo'},
-hard:{label:'Сложно',description:'MC + модель соперника'},
-pro:{label:'Про',description:'Максимальный бюджет поиска'}};
+medium:{label:'Средне',description:'Monte Carlo против модели популяции'},
+hard:{label:'Сложно',description:'Расширенный поиск против модели популяции'},
+pro:{label:'Про',description:'Адаптивный бюджет, углубление лидеров, детальная Fantasyland'}};
 for(const [name,info] of Object.entries(defs)){
-const b=document.createElement('button');b.className='diffbtn';
-b.innerHTML='<b>'+info.label+'</b><small>'+(info.description||'')+'</small>';
+const b=el('button','diffbtn');
+b.append(el('b',null,info.label));
+b.append(el('small',null,info.description||''));
 b.onclick=()=>startMatch(name);grid.append(b)}
 $('startOverlay').classList.add('show')}
 $('coachBtn').onclick=askCoach;
-$('confirmBtn').onclick=()=>submitAction(buildManualAction(),coach);
-$('playBestBtn').onclick=()=>{if(coach&&coach.best)submitAction({action_type:coach.best.action_type,payload:coach.best.payload},coach)};
+$('confirmBtn').onclick=()=>submitAction(buildManualAction(),coachVersion);
+$('playBestBtn').onclick=()=>{if(coach&&coach.best)submitAction({action_type:coach.best.action_type,payload:coach.best.payload},coachVersion)};
 $('newMatchBtn').onclick=showStartOverlay;
 $('closeOverlay').onclick=()=>$('startOverlay').classList.remove('show');
 showStartOverlay();
