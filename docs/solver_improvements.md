@@ -234,3 +234,53 @@ python3 -m ofc_solver.selfplay --policy-a tuned --weights-a tuned_weights.json -
 A six-iteration smoke run (30 hands per evaluation) already produced a champion
 that beat the default weights, confirming the loop improves placement without
 any engine changes.
+
+
+## EV Optimization Roadmap: Pineapple vs. Average Opponent
+
+The optimization target is expected points per hand/match against a representative average opponent in Pineapple OFC with Fantasyland. The goal is not merely to increase self-play win rate: move ranking must estimate the value of each legal placement more reliably, and the evaluation opponent must be held fixed while candidate policies are compared.
+
+### Phase 1: Paired Monte Carlo scenarios (implemented)
+
+rank_actions_from_state and rank_actions_from_observation now use common random numbers when comparing root actions:
+
+- a deterministic list of scenario seeds is generated once per ranking request;
+- every candidate action is evaluated against the same sampled hidden state for each scenario;
+- each candidate also receives the same independent rollout RNG stream for that scenario;
+- the observation sampler and rollout RNG use separate streams, so sampling hidden cards does not shift the future-draw sequence;
+- fixed seeds remain reproducible.
+
+This is a variance-reduction technique for differences between actions. It does not make the rollout policy stronger and does not remove bias caused by a weak continuation policy. The per-action stddev remains the marginal rollout standard deviation; confidence intervals for paired EV differences are a separate follow-up.
+
+### Phase 2: EV calibration and benchmark quality
+
+Build a fixed, versioned corpus stratified by street, board texture, opponent Fantasyland state, and our own Fantasyland state. For each case:
+
+- compare low-budget estimates with high-budget reference estimates;
+- record top-action stability, paired EV gaps, foul probability, royalties, Fantasyland entry/stay rates, and runtime;
+- report confidence intervals and calibration error, not only top-1 agreement;
+- keep a held-out validation corpus that is never used for policy tuning.
+
+### Phase 3: Card probability and opponent model
+
+Use the actual game configuration and visible-card accounting to model remaining-card distributions. Estimate joint outcomes rather than multiplying independent row probabilities, since a physical card can only be used once. The average-opponent model should be trained or calibrated from a documented baseline policy mix and evaluated on held-out hands.
+
+### Phase 4: Fantasyland continuation value
+
+Replace fixed Fantasyland bonuses in decision evaluation with a state-dependent continuation value. It must include the configured entry-card count, the probability of staying in Fantasyland, future Fantasyland hand value, opponent counter-Fantasyland probability, and the actual scoring/royalty rules. Validate this value by long-run simulation using advance_after_showdown.
+
+### Phase 5: Multi-street search
+
+Extend bounded search with sampled future draws and opponent responses. Use beam search to control branching, retain diverse board shapes, and evaluate leaves with a calibrated value function. Exact terminal scoring and legal-action validation remain authoritative.
+
+### Phase 6: Policy optimization
+
+Only after the evaluation harness is stable, optimize the placement policy. Use paired seeds and multiple opponent baselines, promote candidates only when the held-out paired score improvement is statistically credible, and track foul rate and Fantasyland outcomes as guardrails.
+
+### Acceptance criteria
+
+- all existing unit and regression tests pass;
+- paired-scenario tests prove every root action receives the same scenario seed sequence;
+- fixed-seed rankings are deterministic;
+- no policy improvement is accepted solely on the training self-play sample;
+- report mean points per hand, paired confidence interval, foul rate, Fantasyland entry/stay rates, and runtime against the frozen average-opponent suite.
