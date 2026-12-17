@@ -4,9 +4,10 @@ import unittest
 
 from ofc.engine import new_hand, new_match
 from ofc.state import HandPhase, PlayerId
+from ofc.transitions import legal_actions
 from ofc_analysis.observation import project_observation
 from ofc_analysis.scenario import load_scenario
-from ofc_solver.monte_carlo import rank_actions_from_observation, rank_actions_from_state
+from ofc_solver.monte_carlo import _ActionEvaluation, _rank_actions, rank_actions_from_observation, rank_actions_from_state
 from ofc_solver.models import MoveAnalysis
 from ofc_solver.rollout_policy import RandomRolloutPolicy
 from tests.helpers import solver_final_draw_state, stacked_deck_tokens
@@ -40,6 +41,26 @@ class SolverMonteCarloTest(unittest.TestCase):
 
         self.assertEqual(HandPhase.INITIAL_DEAL, analysis.phase)
         self.assertEqual(232, len(analysis.ranked_actions))
+
+    def test_rank_actions_reuses_identical_scenario_seeds_for_every_action(self) -> None:
+        state = solver_final_draw_state(enters_fantasyland=False)
+        actions = tuple(legal_actions(state))[:2]
+        scenario_seeds = (101, 202, 303)
+        observed: dict[int, list[int]] = {}
+
+        def evaluate(action, scenario_seed: int) -> _ActionEvaluation:
+            observed.setdefault(id(action), []).append(scenario_seed)
+            return _ActionEvaluation(float(scenario_seed % 17))
+
+        _rank_actions(
+            actions,
+            rollouts_per_action=len(scenario_seeds),
+            scenario_seeds=scenario_seeds,
+            evaluate_fn=evaluate,
+        )
+
+        self.assertEqual(2, len(observed))
+        self.assertEqual([scenario_seeds, scenario_seeds], list(observed.values()))
 
     def test_rank_actions_fixed_seed_is_repeatable(self) -> None:
         state = solver_final_draw_state(enters_fantasyland=True)
