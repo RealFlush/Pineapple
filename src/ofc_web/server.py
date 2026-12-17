@@ -24,10 +24,20 @@ from ofc_analysis.observation import project_observation
 from ofc_analysis.play import set_current_private_draw
 from ofc_solver.empirical_opponent import append_decision
 from ofc_solver.monte_carlo import rank_actions_from_observation
+from ofc_web.game import (
+    DIFFICULTIES,
+    GameSession,
+    apply_hero_action,
+    coach_analysis,
+    match_summary,
+    review_action,
+    start_game,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = ROOT / "web"
 SESSIONS: dict[str, GameState] = {}
+GAME_SESSIONS: dict[str, GameSession] = {}
 LOCK = threading.RLock()
 HERO = PlayerId.PLAYER_0
 OPPONENT = PlayerId.PLAYER_1
@@ -62,6 +72,58 @@ def _state_view(state: GameState, session_id: str) -> dict[str, Any]:
         "hero_draw_count": draw_count,
         "complete": state.phase in {HandPhase.SHOWDOWN, HandPhase.TERMINAL},
     }
+
+
+def _game_state_view(session: GameSession) -> dict[str, Any]:
+    state = session.state
+    hero = get_player(state, HERO)
+    opponent = get_player(state, OPPONENT)
+    history = session.hand_history
+    hero_total = sum(hand["hero_points"] for hand in history)
+    is_hero_turn = state.acting_player == HERO
+    draw_count = len(hero.current_private_draw) if is_hero_turn else 0
+    if state.phase == HandPhase.FANTASYLAND_SET:
+        expected_placements = state.config.fantasyland_placements
+        expected_discards = state.config.fantasyland_discards
+    elif state.phase == HandPhase.INITIAL_DEAL:
+        expected_placements = state.config.initial_deal_count
+        expected_discards = 0
+    else:
+        expected_placements = state.config.normal_draw_count - 1
+        expected_discards = 1
+    return {
+        "session_id": session.session_id,
+        "difficulty": session.difficulty,
+        "hand_number": state.hand_number,
+        "phase": state.phase.value,
+        "acting_player": state.acting_player.value,
+        "hero_board": _board(hero.board),
+        "opponent_board": _board(opponent.board),
+        "draw": _cards(hero.current_private_draw) if is_hero_turn else [],
+        "hero_discards": _cards(hero.hidden_discards),
+        "opponent_discard_count": len(opponent.hidden_discards),
+        "hero_draw_count": draw_count,
+        "expected_placements": expected_placements,
+        "expected_discards": expected_discards,
+        "hero_fantasyland_active": hero.fantasyland_active,
+        "opponent_fantasyland_active": opponent.fantasyland_active,
+        "hands_played": len(history),
+        "hero_total_points": hero_total,
+        "opponent_total_points": -hero_total,
+        "last_hand": history[-1] if history else None,
+        "button": state.button.value if hasattr(state, "button") else None,
+    }
+
+
+def _game_session(body: dict[str, Any]) -> GameSession:
+    session_id = body.get("session_id")
+    if not isinstance(session_id, str):
+        raise ValueError("session_id is required")
+    with LOCK:
+        session = GAME_SESSIONS.get(session_id)
+    if session is None:
+        raise ValueError("Game session not found; start a new match")
+    return session
 
 
 def _parse_cards(value: Any, expected: int) -> tuple[Card, ...]:
@@ -168,6 +230,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/health":
             self._send(200, {"ok": True, "service": "pineapple-ofc", "sessions": len(SESSIONS)})
             return
+        if path == "/api/game/state":
+            query = dict(pair.split("=", 1) for pair in urlparse(self.path).query.split("&") if "=" in pair)
+            session = _game_session({"session_id": query.get("session_id")})
+            self._send(200, {"state": _game_state_view(session)})
+            return
         self._send(404, {"error": "Not found"})
 
     def do_POST(self) -> None:
@@ -180,6 +247,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._recommend_route(body)
             elif path == "/api/action":
                 self._action(body)
+            elif path == "/api/game/start":
+                self._game_start(body)
+            elif path == "/api/game/state":
+                self._game_state_route(body)
+            elif path == "/api/game/action":
+                self._game_action(body)
+            elif path == "/api/game/coach":
+                self._game_coach(body)
+            elif path == "/api/game/summary":
+                self._game_summary(body)
             else:
                 self._send(404, {"error": "Not found"})
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
@@ -268,6 +345,57 @@ class Handler(BaseHTTPRequestHandler):
             "showdown_score": score,
             "decision_recorded": decision_recorded,
         })
+
+    def _game_start(self, body: dict[str, Any]) -> None:
+        difficulty = body.get("difficulty", "medium")
+        if not isinstance(difficulty, str):
+            raise ValueError("difficulty must be a string")
+        seed = body.get("seed")
+        session = start_game(difficulty, seed=seed)
+        with LOCK:
+            GAME_SESSIONS[session.session_id] = session
+        self._send(201, {
+            "session_id": session.session_id,
+            "difficulty": session.difficulty,
+            "state": _game_state_view(session),
+            "difficulties": {
+                name: {
+                    "label": config.label,
+                    "description": config.description,
+                }
+                for name, config in DIFFICULTIES.items()
+            },
+        })
+
+    def _game_state_route(self, body: dict[str, Any]) -> None:
+        session = _game_session(body)
+        self._send(200, {"state": _game_state_view(session)})
+
+    def _game_action(self, body: dict[str, Any]) -> None:
+        session = _game_session(body)
+        action_value = body.get("action")
+        if not isinstance(action_value, dict):
+            raise ValueError("action object is required")
+        action = decode_action(action_value)
+        coach = body.get("coach")
+        if coach is not None and not isinstance(coach, dict):
+            raise ValueError("coach must be an object when provided")
+        review = review_action(session, action, coach)
+        apply_hero_action(session, action)
+        with LOCK:
+            GAME_SESSIONS[session.session_id] = session
+        self._send(200, {
+            "state": _game_state_view(session),
+            "review": review,
+        })
+
+    def _game_coach(self, body: dict[str, Any]) -> None:
+        session = _game_session(body)
+        self._send(200, coach_analysis(session))
+
+    def _game_summary(self, body: dict[str, Any]) -> None:
+        session = _game_session(body)
+        self._send(200, match_summary(session))
 
 
 def main() -> None:

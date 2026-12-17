@@ -2,90 +2,311 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pineapple OFC Trainer</title>
+<title>Pineapple OFC · Игра против AI</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--panel2:#1a2741;--line:#2b3b59;--muted:#91a1bb;--text:#edf3ff;--accent:#70a5ff;--gold:#f2c66d;--red:#ff727c;--green:#62d6a0}
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--line:#2b3b59;--muted:#91a1bb;--text:#edf3ff;--accent:#70a5ff;--gold:#f2c66d;--red:#ff727c;--green:#62d6a0}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3155 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.45 Inter,Segoe UI,Arial,sans-serif}
-header{padding:22px max(20px,calc((100vw - 1180px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{padding:20px max(20px,calc((100vw - 1240px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{font-size:20px;font-weight:800;letter-spacing:.3px}.brand span{color:var(--accent)}.sub{color:var(--muted);font-size:12px}
-main{max-width:1180px;margin:26px auto;padding:0 20px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(290px,.8fr);gap:20px}
+main{max-width:1240px;margin:24px auto;padding:0 20px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,.9fr);gap:20px}
 .panel{background:linear-gradient(145deg,#17233a,#111a2c);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 16px 40px #0003}
-h2{font-size:17px;margin:0 0 14px}.rowhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.step{color:var(--gold);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.board{display:grid;gap:10px}.lane{display:grid;grid-template-columns:90px 1fr;gap:12px;align-items:center;background:#0d1628;border:1px solid var(--line);padding:12px;border-radius:13px}
-.lane-label b{display:block;font-size:13px}.lane-label small{color:var(--muted)}.slots{display:flex;gap:7px;flex-wrap:wrap;min-height:66px;align-items:center}
-.slot{width:45px;height:62px;border:1px dashed #425575;border-radius:8px;display:grid;place-items:center;color:#637795;font-size:11px;background:#111d31}
-.card{width:45px;height:62px;border-radius:8px;background:#f4f6fb;color:#172033;display:flex;flex-direction:column;justify-content:space-between;padding:5px 6px;font-weight:800;box-shadow:0 3px 8px #0005;cursor:pointer;user-select:none;transition:.12s}
-.card.red{color:#d9364d}.card .rank{font-size:17px;line-height:1}.card .suit{font-size:17px;align-self:flex-end;line-height:1}.card.selected{outline:3px solid var(--accent);transform:translateY(-4px)}.card.used{opacity:.22;pointer-events:none;filter:grayscale(1)}
-.draw-area{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}.draw{display:flex;gap:9px;flex-wrap:wrap;min-height:72px}.ev-list{display:grid;gap:8px;margin-top:12px}.ev-item{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;background:#0d1628;border:1px solid var(--line);border-radius:10px;font-size:12px}.ev-rank{color:var(--gold);font-weight:800}.ev-value{font-weight:800;color:var(--green);white-space:nowrap}.ev-detail{color:var(--muted);margin-top:3px}.card.placed{cursor:pointer}.card.placed:hover{outline:2px solid var(--red)}
-button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#081326;font-weight:800;cursor:pointer}button:disabled{opacity:.35;cursor:not-allowed}.secondary{background:#263957;color:var(--text);border:1px solid #3a5277}.danger{background:#422a37;color:#ffabb2;border:1px solid #74414f}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
-.deck{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:5px;margin-top:12px}.deck .card{width:100%;height:auto;aspect-ratio: .72;padding:4px;font-size:12px}.deck .rank{font-size:clamp(10px,1.3vw,15px)}.deck .suit{font-size:clamp(10px,1.3vw,15px)}
-.note{color:var(--muted);font-size:13px;margin:8px 0 0}.status{border:1px solid var(--line);background:#0d1628;border-radius:12px;padding:13px;margin-bottom:16px}.status strong{color:var(--gold)}.statline{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;padding:5px 0}.statline b{color:var(--text)}
-.sidebar .panel+.panel{margin-top:16px}.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:12px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--green)}
+h2{font-size:17px;margin:0 0 14px}.rowhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.step{color:var(--gold);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.table{display:grid;gap:14px}.side-label{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.side-label .fl{color:var(--gold);border:1px solid #6d5a33;background:#241d10;padding:2px 8px;border-radius:99px;font-size:10px}
+.lane{display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:center;background:#0d1628;border:1px solid var(--line);padding:11px;border-radius:13px}
+.lane.hero-turn{border-color:var(--accent);box-shadow:0 0 0 1px #70a5ff55}
+.lane-label b{display:block;font-size:13px}.lane-label small{color:var(--muted)}
+.slots{display:flex;gap:7px;flex-wrap:wrap;min-height:66px;align-items:center}
+.slot{width:45px;height:62px;border:1px dashed #425575;border-radius:8px;display:grid;place-items:center;color:#637795;font-size:11px;background:#111d31;cursor:pointer}
+.slot:hover{border-color:var(--accent);color:var(--accent)}
+.card{width:45px;height:62px;border-radius:8px;background:#f4f6fb;color:#172033;display:flex;flex-direction:column;justify-content:space-between;padding:5px 6px;font-weight:800;box-shadow:0 3px 8px #0005;user-select:none;transition:.12s}
+.card.red{color:#d9364d}.card .rank{font-size:17px;line-height:1}.card .suit{font-size:17px;align-self:flex-end;line-height:1}
+.card.clickable{cursor:pointer}.card.clickable:hover{outline:2px solid var(--accent)}
+.card.selected{outline:3px solid var(--accent);transform:translateY(-4px)}
+.card.pending{outline:2px solid var(--gold);cursor:pointer}
+.card.discardable{outline:2px dashed var(--red);cursor:pointer}
+.card.dim{opacity:.45}
+.draw-area{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.draw{display:flex;gap:9px;flex-wrap:wrap;min-height:72px;align-items:center}
+button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#081326;font-weight:800;cursor:pointer}
+button:disabled{opacity:.35;cursor:not-allowed}
+.secondary{background:#263957;color:var(--text);border:1px solid #3a5277}
+.danger{background:#422a37;color:#ffabb2;border:1px solid #74414f}
+.gold{background:var(--gold)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.note{color:var(--muted);font-size:13px;margin:8px 0 0}
+.status{border:1px solid var(--line);background:#0d1628;border-radius:12px;padding:12px;margin-bottom:14px}
+.status strong{color:var(--gold)}
+.statline{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;padding:4px 0}.statline b{color:var(--text)}
+.ev-list{display:grid;gap:8px;margin-top:12px}
+.ev-item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;background:#0d1628;border:1px solid var(--line);border-radius:10px;font-size:12px}
+.ev-item.best{border-color:var(--green)}
+.ev-rank{color:var(--gold);font-weight:800}
+.ev-value{font-weight:800;color:var(--green);white-space:nowrap;text-align:right}
+.ev-detail{color:var(--muted);margin-top:3px}
+.ev-item button{padding:5px 10px;font-size:11px;margin-top:6px}
 .toast{min-height:22px;color:var(--gold);font-size:13px;margin-top:10px}
-@media(max-width:850px){main{grid-template-columns:1fr;margin-top:14px}.deck{grid-template-columns:repeat(9,minmax(0,1fr))}}
+.histline{display:grid;grid-template-columns:34px 1fr 1fr auto;gap:8px;font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid #1c2940}
+.histline b{color:var(--text)}
+.histline .win{color:var(--green)}.histline .loss{color:var(--red)}
+.tag{font-size:10px;border-radius:99px;padding:1px 7px;border:1px solid var(--line);color:var(--muted)}
+.tag.fl{color:var(--gold);border-color:#6d5a33}
+.tag.foul{color:var(--red);border-color:#74414f}
+.worst{font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid #1c2940}
+.worst b{color:var(--red)}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid #3a5277;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.overlay{position:fixed;inset:0;background:#060a14cc;display:none;place-items:center;z-index:50}
+.overlay.show{display:grid}
+.overlay .panel{max-width:520px;width:92%}
+.diffgrid{display:grid;gap:10px;margin:12px 0}
+.diffbtn{text-align:left;padding:13px 15px;background:#0d1628;border:1px solid var(--line);border-radius:12px;color:var(--text);cursor:pointer}
+.diffbtn:hover{border-color:var(--accent)}
+.diffbtn b{display:block;font-size:15px}.diffbtn small{color:var(--muted)}
+@media(max-width:900px){main{grid-template-columns:1fr;margin-top:14px}}
 </style></head>
 <body>
-<header><div><div class="brand">PINEAPPLE <span>OFC</span></div><div class="sub">Interactive hand trainer · Heads-up</div></div><div class="sub">Web trainer · prototype</div></header>
+<header><div><div class="brand">PINEAPPLE <span>OFC</span></div><div class="sub">Игра против AI · solver-based соперник</div></div>
+<div style="display:flex;gap:10px;align-items:center"><span class="sub" id="headerScore"></span><button id="newMatchBtn" class="secondary">Новый матч</button></div></header>
 <main>
 <section>
 <div class="panel">
-<div class="rowhead"><div><div class="step" id="stepLabel">Шаг 1 · Стартовая раздача</div><h2 id="mainTitle">Выбери 5 стартовых карт</h2></div><div class="sub" id="progress">0 / 13 карт</div></div>
-<div class="board">
-<div class="lane"><div class="lane-label"><b>TOP</b><small>3 карты</small></div><div class="slots" id="top"></div></div>
-<div class="lane"><div class="lane-label"><b>MIDDLE</b><small>5 карт</small></div><div class="slots" id="middle"></div></div>
-<div class="lane"><div class="lane-label"><b>BOTTOM</b><small>5 карт</small></div><div class="slots" id="bottom"></div></div>
+<div class="rowhead"><div><div class="step" id="handLabel">Раздача 1</div><h2 id="mainTitle">Новый матч</h2></div><span class="sub" id="thinking"></span></div>
+<div class="table">
+<div class="side-label"><span>Соперник · AI</span><span id="oppFl"></span></div>
+<div class="lane"><div class="lane-label"><b>TOP</b><small>3 карты</small></div><div class="slots" id="opp-top"></div></div>
+<div class="lane"><div class="lane-label"><b>MIDDLE</b><small>5 карт</small></div><div class="slots" id="opp-middle"></div></div>
+<div class="lane"><div class="lane-label"><b>BOTTOM</b><small>5 карт</small></div><div class="slots" id="opp-bottom"></div></div>
+<div class="side-label" style="margin-top:6px"><span>Вы</span><span id="heroFl"></span></div>
+<div class="lane" id="lane-top"><div class="lane-label"><b>TOP</b><small>3 карты</small></div><div class="slots" id="top"></div></div>
+<div class="lane" id="lane-middle"><div class="lane-label"><b>MIDDLE</b><small>5 карт</small></div><div class="slots" id="middle"></div></div>
+<div class="lane" id="lane-bottom"><div class="lane-label"><b>BOTTOM</b><small>5 карт</small></div><div class="slots" id="bottom"></div></div>
 </div>
-<div class="draw-area"><div class="rowhead"><h2 id="drawTitle">Выбранные карты</h2><span class="sub" id="drawCount">0 выбрано</span></div><div class="draw" id="draw"></div><p class="note" id="instruction">Нажми на карты в колоде ниже, чтобы выбрать ровно 5 карт.</p>
-<div id="evList" class="ev-list"></div><div class="actions"><button id="recommend" class="secondary" disabled>✦ Рассчитать EV вариантов</button><button id="confirm" disabled>Подтвердить ход</button><button id="reset" class="danger">Новая раздача</button></div><div class="toast" id="toast"></div></div>
+<div class="draw-area">
+<div class="rowhead"><h2 id="drawTitle">Карты хода</h2><span class="sub" id="progress"></span></div>
+<div class="draw" id="draw"></div>
+<p class="note" id="instruction">Выберите уровень сложности и начните матч.</p>
+<div id="evList" class="ev-list"></div>
+<div class="actions">
+<button id="coachBtn" class="secondary" disabled>✦ Анализ хода (EV)</button>
+<button id="playBestBtn" class="gold" disabled>Сыграть лучший ход</button>
+<button id="confirmBtn" disabled>Подтвердить ход</button>
 </div>
-<div class="panel" style="margin-top:16px"><div class="rowhead"><h2>Колода</h2><span class="sub">52 карты · использованные заблокированы</span></div><div class="deck" id="deck"></div><div class="legend"><span><i class="dot"></i>Доступна</span><span>Выбранная карта подсвечена</span><span>♠ ♣ чёрные · ♥ ♦ красные</span></div></div>
+<div class="toast" id="toast"></div>
+</div>
+</div>
 </section>
 <aside class="sidebar">
-<div class="panel"><div class="step">Текущий ход</div><h2 id="turnHeading">Стартовая расстановка</h2><div class="status" id="status">Выбери любые 5 карт из колоды. Затем распредели их по трём линиям.</div><div class="statline"><span>Размещено</span><b id="placedStat">0 / 13</b></div><div class="statline"><span>Ходов размещения</span><b id="turnStat">0 / 5</b></div><div class="statline"><span>Сброшено</span><b id="discardStat">0</b></div></div>
-<div class="panel"><div class="step">Видимая информация</div><h2>Поле соперника</h2><div class="board"><div class="lane"><div class="lane-label"><b>TOP</b><small>3 карты</small></div><div class="slots" id="opp-top"></div></div><div class="lane"><div class="lane-label"><b>MIDDLE</b><small>5 карт</small></div><div class="slots" id="opp-middle"></div></div><div class="lane"><div class="lane-label"><b>BOTTOM</b><small>5 карт</small></div><div class="slots" id="opp-bottom"></div></div></div><p class="note">Показываются только открытые карты соперника. Скрытые сбросы и неизвестные карты не раскрываются.</p></div>
-<div class="panel"><div class="step">Как играть</div><h2>Пошаговый режим Pineapple</h2><p class="note">1. На старте выбери 5 карт и размести каждую в TOP, MIDDLE или BOTTOM.</p><p class="note">2. На каждом следующем ходу выбери 3 карты, размести 2 и сбрось 1.</p><p class="note">3. Заполни 13 слотов. Карты нельзя использовать повторно.</p><p class="note">4. Запроси рекомендацию solver: сервер оценивает допустимые действия Monte Carlo. Соперник пока моделируется случайной легальной стратегией.</p></div>
-<div class="panel"><div class="step">Solver</div><h2>Рекомендации и оценка</h2><p class="note">Подключён Monte Carlo solver из Python-движка. Виртуальный соперник пока выбирает случайное легальное действие; его скрытые карты не показываются.</p></div>
+<div class="panel"><div class="step">Матч</div><h2 id="diffLabel">—</h2>
+<div class="status" id="status">Матч не начат.</div>
+<div class="statline"><span>Счёт (вы — AI)</span><b id="scoreStat">0 — 0</b></div>
+<div class="statline"><span>Раздач сыграно</span><b id="handsStat">0</b></div>
+<div class="statline"><span>Фолов</span><b id="foulStat">0</b></div>
+<div class="statline"><span>Fantasyland</span><b id="flStat">0</b></div>
+<div class="statline"><span>Потеряно EV (решения)</span><b id="evLostStat">—</b></div>
+</div>
+<div class="panel"><div class="step">Coach</div><h2>Качество решений</h2>
+<div class="statline"><span>Лучших решений</span><b id="bestRateStat">—</b></div>
+<div id="worstList"></div>
+<p class="note">Включите «Анализ хода» перед ходом: каждое решение сравнивается с лучшим вариантом по EV.</p>
+</div>
+<div class="panel"><div class="step">История</div><h2>Раздачи</h2><div id="histList"><p class="note">Пока пусто.</p></div></div>
 </aside>
 </main>
+<div class="overlay" id="startOverlay"><div class="panel">
+<div class="step">Новый матч</div><h2>Выберите уровень сложности</h2>
+<div class="diffgrid" id="diffGrid"></div>
+<p class="note">Easy — жадная эвристика. Medium — Monte Carlo. Hard — MC + модель соперника. Pro — максимальный бюджет поиска.</p>
+<button id="closeOverlay" class="secondary" style="margin-top:10px">Отмена</button>
+</div></div>
 <script>
-const suits=[['s','♠',false],['h','♥',true],['d','♦',true],['c','♣',false]], ranks=['2','3','4','5','6','7','8','9','T','J','Q','K','A'];
-const all=[];for(const [s,sym,red] of suits)for(const r of ranks)all.push({id:r+s,rank:r,suit:s,sym,red});
-let used=new Set(),draw=[],board={top:[],middle:[],bottom:[]},phase='initial',turn=0,discarded=0,placing=null,chosenDiscard=null;
-let sessionId=null,dealSnapshot=[],placedThisTurn=[],recommendations=[],opponentBoard={top:[],middle:[],bottom:[]};
 const $=id=>document.getElementById(id);
-function cardEl(c,cls=''){const e=document.createElement('div');e.className='card '+(c.red?'red ':'')+cls;e.innerHTML='<span class="rank">'+c.rank+'</span><span class="suit">'+c.sym+'</span>';return e}
-function allPlaced(){return Object.values(board).reduce((a,x)=>a+x.length,0)}
-function currentDealSize(){return phase==='initial'?5:3}
-function syncDealSnapshot(){if(draw.length+placedThisTurn.length===currentDealSize())dealSnapshot=[...placedThisTurn.map(x=>x.card),...draw.map(c=>c.id)];else if(draw.length+placedThisTurn.length<currentDealSize())dealSnapshot=[]}
-function render(){renderDeck();renderDraw();renderBoard();renderEV();const count=allPlaced();$('progress').textContent=count+' / 13 карт';$('placedStat').textContent=count+' / 13';$('turnStat').textContent=turn+' / 5';$('discardStat').textContent=discarded;
-const initial=phase==='initial';$('stepLabel').textContent=initial?'ШАГ 1 · СТАРТОВАЯ РАЗДАЧА':'ШАГ '+(turn+1)+' · ХОД '+turn;
-$('mainTitle').textContent=initial?'Выбери 5 стартовых карт':phase==='complete'?'Раздача завершена':'Выбери 3 карты для текущего хода';
-$('turnHeading').textContent=initial?'Стартовая расстановка':phase==='complete'?'Рука заполнена':'Ход '+turn+' из 5';
-$('status').innerHTML=phase==='complete'?'<strong>Все 13 карт размещены.</strong> Результат появится после завершения расчёта.':initial?'Выбрано '+draw.length+' из 5 карт. Размести их по трём линиям.':'Выбрано '+draw.length+' из 3 карт. Размести 2 и сбрось 1.';
-$('drawTitle').textContent=initial?'Стартовые 5 карт':'Три карты хода';$('drawCount').textContent=draw.length+' выбрано';
-$('instruction').textContent=initial?'Выбери 5 карт, затем нажми на выбранную карту и укажи линию.':'Выбери 3 карты. Две размести по линиям, третью оставь для сброса.';
-$('confirm').disabled=!canConfirm();$('recommend').disabled=phase==='complete'||dealSnapshot.length!==currentDealSize();
-$('confirm').textContent=initial?'Завершить стартовую расстановку':'Подтвердить ход';
+const suits={s:['♠',false],h:['♥',true],d:['♦',true],c:['♣',false]};
+const ROW_CAP={top:3,middle:5,bottom:5};
+const PHASE_LABEL={initial_deal:'Стартовая расстановка (5 карт)',draw:'Ход обмена (2 в ряд, 1 сброс)',fantasyland_set:'Fantasyland: расставьте 13 из 14 карт'};
+let session=null,coach=null,pending=[],discard=null,selected=null,difficulties={};
+function cardEl(token,cls=''){const rank=token[0],suit=token[1],meta=suits[suit]||['?',false];
+const e=document.createElement('div');e.className='card '+(meta[1]?'red ':'')+cls;
+e.innerHTML='<span class="rank">'+rank+'</span><span class="suit">'+meta[0]+'</span>';return e}
+function toast(msg){$('toast').textContent=msg}
+function thinking(on,text){$('thinking').innerHTML=on?'<span class="spinner"></span>'+text:''}
+async function api(path,payload,method='POST'){
+const opt=method==='GET'?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload||{})};
+const r=await fetch(path,opt);const data=await r.json();
+if(!r.ok)throw new Error(data.error||('HTTP '+r.status));return data}
+function renderOpponent(){
+for(const row of ['top','middle','bottom']){const root=$('opp-'+row);root.innerHTML='';
+const cards=(session.opponent_board||{})[row]||[];
+for(const t of cards)root.append(cardEl(t));
+for(let i=cards.length;i<ROW_CAP[row];i++){const s=document.createElement('div');s.className='slot';s.textContent='—';root.append(s)}}
+$('oppFl').textContent=session.opponent_fantasyland_active?'FANTASYLAND':'';
 }
-function renderDeck(){const root=$('deck');root.innerHTML='';for(const c of all){const e=cardEl(c,used.has(c.id)?'used':draw.some(x=>x.id===c.id)?'selected':'');e.onclick=()=>toggle(c);root.append(e)}}
-function renderDraw(){const root=$('draw');root.innerHTML='';for(const c of draw){const e=cardEl(c,(placing?.id===c.id?'selected ':'')+(chosenDiscard?.id===c.id?'selected':''));e.title='Нажми, чтобы выбрать карту';e.onclick=()=>{placing=c;chosenDiscard=null;render()};root.append(e)}}
-function renderBoard(){for(const row of ['top','middle','bottom']){const root=$(row);root.innerHTML='';const cap=row==='top'?3:5;for(const c of board[row]){const e=cardEl(c,'placed');e.title='Нажми, чтобы вернуть карту в текущую раздачу';e.onclick=()=>unplace(row,c);root.append(e)}for(let i=board[row].length;i<cap;i++){const slot=document.createElement('div');slot.className='slot';slot.textContent=row.toUpperCase();slot.onclick=()=>place(row);root.append(slot)}}renderOpponentBoard()}
-function cardFromToken(token){const rank=token[0],suit=token[1],meta=suits.find(x=>x[0]===suit);return {id:token,rank,suit,sym:meta[1],red:meta[2]}}
-function renderOpponentBoard(){for(const row of ['top','middle','bottom']){const root=$('opp-'+row);if(!root)continue;root.innerHTML='';for(const token of opponentBoard[row]||[])root.append(cardEl(cardFromToken(token)));const cap=row==='top'?3:5;for(let i=(opponentBoard[row]||[]).length;i<cap;i++){const slot=document.createElement('div');slot.className='slot';slot.textContent='—';root.append(slot)}}}
-function applyServerState(state){if(state?.opponent_board){opponentBoard=state.opponent_board;for(const cards of Object.values(opponentBoard))for(const token of cards||[])used.add(token)}if(state?.hero_discards)for(const token of state.hero_discards)used.add(token);renderDeck();renderOpponentBoard()}
-function toggle(c){if(used.has(c.id))return;const idx=draw.findIndex(x=>x.id===c.id);if(idx>=0){draw.splice(idx,1);if(placing?.id===c.id)placing=null;if(chosenDiscard?.id===c.id)chosenDiscard=null}else if(draw.length+placedThisTurn.length<currentDealSize())draw.push(c);else $('toast').textContent='Лимит карт для текущего шага достигнут.';syncDealSnapshot();render()}
-function place(row){if(!placing){$('toast').textContent='Сначала выбери карту в блоке выбранных.';return}const cap=row==='top'?3:5;if(board[row].length>=cap){$('toast').textContent='В этой линии нет свободных мест.';return}board[row].push(placing);placedThisTurn.push({row,card:placing.id});used.add(placing.id);draw=draw.filter(x=>x.id!==placing.id);placing=null;syncDealSnapshot();$('toast').textContent='Карта размещена в '+row.toUpperCase();render()}
-function unplace(row,card){const idx=board[row].findIndex(x=>x.id===card.id);if(idx<0)return;const actionIdx=placedThisTurn.findIndex(x=>x.row===row&&x.card===card.id);if(actionIdx<0){$('toast').textContent='Можно вернуть только карту текущего незавершённого хода.';return}board[row].splice(idx,1);placedThisTurn.splice(actionIdx,1);used.delete(card.id);draw.push(card);if(draw.length+placedThisTurn.length<currentDealSize())dealSnapshot=[];placing=null;$('toast').textContent='Карта возвращена из '+row.toUpperCase()+' в выбранные.';render()}
-function renderEV(){const root=$('evList');if(!root)return;root.innerHTML='';if(!recommendations.length)return;const heading=document.createElement('div');heading.className='note';heading.textContent='EV вариантов размещения (Monte Carlo)';root.append(heading);recommendations.forEach((item,index)=>{const row=document.createElement('div');row.className='ev-item';const rank=document.createElement('div');rank.className='ev-rank';rank.textContent='#'+(index+1);const detail=document.createElement('div');const placements=(item.payload?.placements||[]).map(x=>x.row.toUpperCase()+': '+x.card).join(' · ');detail.innerHTML='<div>'+placements+(item.payload?.discard?' · сброс: '+item.payload.discard:'')+'</div><div class="ev-detail">σ '+Number(item.stddev||0).toFixed(3)+' · '+(item.sample_count||0)+' симуляций</div>';const value=document.createElement('div');value.className='ev-value';value.textContent='EV '+Number(item.mean_value||0).toFixed(3);row.append(rank,detail,value);root.append(row)})}
-function canConfirm(){if(phase==='initial')return draw.length===0&&allPlaced()===5&&placedThisTurn.length===5;if(phase==='draw')return draw.length===1&&placedThisTurn.length===2;return false}
-async function ensureSession(){if(sessionId)return;const response=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hero_cards:dealSnapshot})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Не удалось начать раздачу');sessionId=data.state.session_id}
-async function askSolver(){try{if(!dealSnapshot.length){$('toast').textContent='Сначала выбери полный набор карт текущей раздачи.';return}await ensureSession();const response=await fetch('/api/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sessionId,hero_cards:dealSnapshot,rollouts_per_action:10})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Ошибка solver');applyServerState(data.state);recommendations=data.ranked_actions||[];renderEV();if(!recommendations.length){$('toast').textContent='Solver не вернул рекомендации.';return}const best=recommendations[0];const places=(best.payload.placements||[]).map(x=>x.row.toUpperCase()+':'+x.card).join(', ');$('toast').textContent='Solver #1: '+places+(best.payload.discard?' · сброс '+best.payload.discard:'')+' · оценка '+best.mean_value+' ('+best.sample_count+' сим.)';}catch(err){$('toast').textContent='Backend: '+err.message}}
-function buildAction(){if(phase==='initial'){const placements=[];for(const row of ['top','middle','bottom'])for(const c of board[row])placements.push({row,card:c.id});return {action_type:'place_initial_five',payload:{player_id:'player_0',placements}}}return {action_type:'place_draw',payload:{player_id:'player_0',placements:placedThisTurn,discard:draw[0].id}}}
-async function confirm(){if(!canConfirm())return;try{await ensureSession();const response=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sessionId,hero_cards:dealSnapshot,action:buildAction()})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Ошибка применения хода');applyServerState(data.state);recommendations=[];$('evList').innerHTML='';if(data.state.phase==='terminal'||data.state.phase==='showdown'){$('toast').textContent='Раздача завершена.';phase='complete';render();return}
-if(phase==='initial'){phase='draw';turn=1}else if(turn===4)phase='complete';else turn++;
-draw=[];dealSnapshot=[];placedThisTurn=[];placing=null;chosenDiscard=null;discarded++;$('toast').textContent='Ход принят. Введи карты следующей раздачи и запроси рекомендацию.';render()}catch(err){$('toast').textContent='Backend: '+err.message}}
-function reset(){used=new Set();draw=[];board={top:[],middle:[],bottom:[]};phase='initial';turn=0;discarded=0;placing=null;chosenDiscard=null;dealSnapshot=[];placedThisTurn=[];recommendations=[];$('evList').innerHTML='';opponentBoard={top:[],middle:[],bottom:[]};sessionId=null;$('toast').textContent='Новая раздача готова.';render()}
-$('confirm').onclick=confirm;$('reset').onclick=reset;$('recommend').onclick=askSolver;
-
-render();
-</script></body></html>
+function heroRowCards(row){return [...((session.hero_board||{})[row]||[]),...pending.filter(p=>p.row===row).map(p=>p.card)]}
+function renderHero(){
+for(const row of ['top','middle','bottom']){const root=$(row);root.innerHTML='';
+const mine=isMyTurn();
+for(const t of heroRowCards(row)){const isPending=pending.some(p=>p.row===row&&p.card===t);
+const e=cardEl(t,isPending?'pending':'');
+if(isPending)e.onclick=()=>{pending=pending.filter(p=>!(p.row===row&&p.card===t));render()};
+root.append(e)}
+for(let i=heroRowCards(row).length;i<ROW_CAP[row];i++){const s=document.createElement('div');s.className='slot';s.textContent='+';
+if(mine&&selected)s.onclick=()=>place(row);root.append(s)}
+$('lane-'+row).classList.toggle('hero-turn',mine&&!!selected)}
+$('heroFl').textContent=session.hero_fantasyland_active?'FANTASYLAND':'';
+}
+function isMyTurn(){return session&&session.acting_player==='player_0'&&session.draw&&session.draw.length>0}
+function placementsDone(){return pending.length>=session.expected_placements}
+function needDiscard(){return session.expected_discards>0}
+function renderDraw(){
+const root=$('draw');root.innerHTML='';
+if(!isMyTurn()){root.innerHTML='<span class="note">'+(session.phase==='showdown'||session.phase==='terminal'?'Раздача завершена.':'Соперник ходит…')+'</span>';return}
+const placedTokens=new Set(pending.map(p=>p.card));
+const ready=placementsDone();
+for(const token of session.draw){
+if(placedTokens.has(token))continue;
+let cls='clickable';
+if(selected===token)cls+=' selected';
+if(discard===token)cls+=' discardable';
+if(ready&&needDiscard()&&!discard)cls+=' discardable';
+const e=cardEl(token,cls);
+e.onclick=()=>{
+if(ready&&needDiscard()){if(discard===token)discard=null;else{discard=token;selected=null}render();return}
+if(!ready){selected=selected===token?null:token;discard=null;render()}
+};
+root.append(e)}
+}
+function place(row){
+if(!selected)return;
+if(heroRowCards(row).length>=ROW_CAP[row]){toast('В линии '+row.toUpperCase()+' нет мест.');return}
+pending.push({row,card:selected});selected=null;render()}
+function renderStatus(){
+$('handLabel').textContent='Раздача '+session.hand_number;
+$('diffLabel').textContent=(difficulties[session.difficulty]||{}).label||session.difficulty;
+$('mainTitle').textContent=isMyTurn()?PHASE_LABEL[session.phase]||'Ваш ход':(session.phase==='showdown'||session.phase==='terminal'?'Раздача завершена':'Соперник ходит…');
+$('progress').textContent=isMyTurn()?('Размещено '+pending.length+' / '+session.expected_placements+(needDiscard()?' · сброс: '+(discard||'—'):'')):'';
+$('instruction').textContent=instruction();
+$('status').innerHTML=statusHtml();
+$('scoreStat').textContent=session.hero_total_points+' — '+session.opponent_total_points;
+$('handsStat').textContent=session.hands_played;
+$('headerScore').textContent='Вы '+session.hero_total_points+' : '+session.opponent_total_points+' AI';
+}
+function instruction(){
+if(!isMyTurn())return 'Дождитесь хода соперника.';
+if(!pending.length&&needDiscard()===false&&session.expected_placements===5)return 'Нажмите на карту, затем на свободный слот ряда.';
+if(!placementsDone())return 'Выберите карту и ряд: TOP (3) / MIDDLE (5) / BOTTOM (5). Можно отменить, кликнув по размещённой карте.';
+if(needDiscard()&&!discard)return 'Выберите карту для сброса.';
+if(needDiscard()&&discard)return 'Сброс: '+discard+'. Подтвердите ход.';
+return 'Подтвердите ход.';
+}
+function statusHtml(){
+const lh=session.last_hand;
+let s='';
+if(lh)s='<strong>Раздача '+lh.hand_number+':</strong> вы '+(lh.hero_points>0?'+':'')+lh.hero_points+
+' (AI '+(lh.opponent_points>0?'+':'')+lh.opponent_points+')'+(lh.hero_fouled?' · ваш фол':'')+(lh.opponent_fouled?' · фол AI':'')+(lh.hero_fantasyland?' · ваш FL':'')+'<br>';
+s+=isMyTurn()?'<strong>Ваш ход.</strong> '+instruction():'Соперник заверширует свою часть раздачи.';
+return s}
+function renderCoach(){
+const root=$('evList');root.innerHTML='';
+if(!coach||!coach.options||!coach.options.length)return;
+const h=document.createElement('div');h.className='note';h.textContent='Варианты хода (Monte Carlo EV, общие случайные сценарии):';root.append(h);
+coach.options.forEach((opt,i)=>{
+const d=document.createElement('div');d.className='ev-item'+(i===0?' best':'');
+const desc=describeOption(opt);
+const stats=[];
+if(opt.mean_value!==undefined)stats.push('EV '+(opt.mean_value>0?'+':'')+Number(opt.mean_value).toFixed(2));
+if(opt.root_foul_probability!==undefined)stats.push('фол '+(100*opt.root_foul_probability).toFixed(1)+'%');
+if(opt.fantasyland_probability!==undefined)stats.push('FL '+(100*opt.fantasyland_probability).toFixed(1)+'%');
+if(opt.mean_root_royalties!==undefined)stats.push('роялти '+(opt.mean_root_royalties>0?'+':'')+Number(opt.mean_root_royalties).toFixed(2));
+if(opt.score!==undefined)stats.push('score '+Number(opt.score).toFixed(2));
+const right=document.createElement('div');right.className='ev-value';right.textContent=stats.slice(0,2).join(' · ');
+const mid=document.createElement('div');mid.innerHTML='<div>'+desc+'</div><div class="ev-detail">'+stats.join(' · ')+'</div>';
+const btn=document.createElement('button');btn.className='secondary';btn.textContent='Применить';
+btn.onclick=()=>submitAction({action_type:opt.action_type,payload:opt.payload},coach);
+d.append(document.createElement('div'),mid,right);mid.append(btn);root.append(d)});
+if(coach.explanation){const n=document.createElement('div');n.className='note';n.textContent=coach.explanation;root.append(n)}
+}
+function describeOption(opt){
+const p=opt.payload||{};
+const pl=(p.placements||[]).map(x=>x.row.toUpperCase()+': '+x.card).join(' · ');
+return pl+(p.discard?' · сброс '+p.discard:'')||opt.action_type}
+function buildManualAction(){
+const placements=pending.map(p=>({row:p.row,card:p.card}));
+const base={player_id:'player_0',placements};
+if(session.phase==='initial_deal')return {action_type:'place_initial_five',payload:base};
+if(session.phase==='fantasyland_set')return {action_type:'set_fantasyland_hand',payload:{...base,discard}};
+return {action_type:'place_draw',payload:{...base,discard}}}
+function canConfirm(){return isMyTurn()&&placementsDone()&&(!needDiscard()||!!discard)}
+function updateButtons(){
+const my=isMyTurn();
+$('coachBtn').disabled=!my;
+$('playBestBtn').disabled=!(my&&coach&&coach.best);
+$('confirmBtn').disabled=!canConfirm();
+$('confirmBtn').textContent=needDiscard()&&discard?'Ход: сброс '+discard:'Подтвердить ход';
+}
+async function loadSummary(){
+try{const s=await api('/api/game/summary',{session_id:session.session_id});
+$('foulStat').textContent=s.hero_foul_count+' / '+s.hands_played;
+$('flStat').textContent=s.hero_fantasyland_count;
+$('evLostStat').textContent=s.decisions_reviewed?Number(s.total_ev_lost).toFixed(2):'—';
+$('bestRateStat').textContent=s.best_decision_rate==null?'—':Math.round(100*s.best_decision_rate)+'% ('+s.decisions_reviewed+')';
+const wl=$('worstList');wl.innerHTML='';
+for(const w of s.worst_decisions||[]){const d=document.createElement('div');d.className='worst';
+d.innerHTML='<b>−'+Number(w.ev_lost).toFixed(2)+' EV</b> · раздача '+w.hand_number+': '+w.chosen_action+' (лучше: '+w.best_action+')';wl.append(d)}
+const hl=$('histList');hl.innerHTML='';
+for(const h of [...s.hand_history].reverse()){const d=document.createElement('div');d.className='histline';
+const cls=h.hero_points>0?'win':h.hero_points<0?'loss':'';
+d.innerHTML='<b>#'+h.hand_number+'</b><span class="'+cls+'"><b>'+(h.hero_points>0?'+':'')+h.hero_points+'</b></span><span>'+(h.opponent_points>0?'+':'')+h.opponent_points+' AI</span>'+
+'<span>'+(h.hero_fantasyland?'<span class="tag fl">FL</span> ':'')+(h.hero_fouled?'<span class="tag foul">ФОЛ</span>':'')+'</span>';
+hl.append(d)}
+if(!s.hand_history.length)hl.innerHTML='<p class="note">Пока пусто.</p>';
+}catch(e){}}
+async function startMatch(difficulty,seed){
+try{thinking(true,'Раздача…');
+const r=await api('/api/game/start',{difficulty,seed});
+session=r.state;difficulties=r.difficulties||difficulties;
+coach=null;pending=[];discard=null;selected=null;
+$('startOverlay').classList.remove('show');
+toast('Матч начат: '+difficulty+'.');
+render();updateButtons();loadSummary();
+}finally{thinking(false)}}
+async function askCoach(){
+try{thinking(true,'Solver считает варианты…');
+coach=await api('/api/game/coach',{session_id:session.session_id});
+renderCoach();updateButtons();
+}catch(e){toast('Coach: '+e.message)}finally{thinking(false)}}
+async function submitAction(action,coachSnapshot){
+try{thinking(true,'Соперник думает…');
+const r=await api('/api/game/action',{session_id:session.session_id,action,coach:coachSnapshot||null});
+const hadHands=session.hands_played;
+session=r.state;
+if(r.review&&r.review.ev_lost>0.01)toast('Ход принят. Потеряно '+Number(r.review.ev_lost).toFixed(2)+' EV относительно лучшего варианта.');
+else if(r.review)toast('Ход принят: решение совпало с лучшим.');
+else toast('Ход принят.');
+coach=null;pending=[];discard=null;selected=null;
+$('evList').innerHTML='';
+render();updateButtons();
+if(session.hands_played>hadHands)loadSummary();else loadSummary();
+}finally{thinking(false)}}
+function render(){if(!session)return;renderOpponent();renderHero();renderDraw();renderStatus();renderCoach();updateButtons()}
+function showStartOverlay(){
+const grid=$('diffGrid');grid.innerHTML='';
+const defs=Object.keys(difficulties).length?difficulties:{
+easy:{label:'Легко',description:'Жадная политика без симуляций'},
+medium:{label:'Средне',description:'Monte Carlo'},
+hard:{label:'Сложно',description:'MC + модель соперника'},
+pro:{label:'Про',description:'Максимальный бюджет поиска'}};
+for(const [name,info] of Object.entries(defs)){
+const b=document.createElement('button');b.className='diffbtn';
+b.innerHTML='<b>'+info.label+'</b><small>'+(info.description||'')+'</small>';
+b.onclick=()=>startMatch(name);grid.append(b)}
+$('startOverlay').classList.add('show')}
+$('coachBtn').onclick=askCoach;
+$('confirmBtn').onclick=()=>submitAction(buildManualAction(),coach);
+$('playBestBtn').onclick=()=>{if(coach&&coach.best)submitAction({action_type:coach.best.action_type,payload:coach.best.payload},coach)};
+$('newMatchBtn').onclick=showStartOverlay;
+$('closeOverlay').onclick=()=>$('startOverlay').classList.remove('show');
+showStartOverlay();
+</script>
+</body>
+</html>
