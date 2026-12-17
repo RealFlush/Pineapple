@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from ofc_solver.heuristic_policy import HeuristicRolloutPolicy
 from ofc_solver.rollout_policy import RandomRolloutPolicy, RolloutPolicy
+from ofc_solver.opponent_model import PopulationOpponentPolicy
 
 
-POLICY_NAMES = ("random", "heuristic")
+POLICY_NAMES = ("random", "heuristic", "population")
 
 
 def policy_from_name(policy_name: str) -> RolloutPolicy:
@@ -16,6 +17,8 @@ def policy_from_name(policy_name: str) -> RolloutPolicy:
         return RandomRolloutPolicy()
     if policy_name == "heuristic":
         return HeuristicRolloutPolicy()
+    if policy_name == "population":
+        return PopulationOpponentPolicy()
     supported = ", ".join(POLICY_NAMES)
     raise ValueError(f"Unsupported rollout policy: {policy_name!r}. Supported policies: {supported}.")
 

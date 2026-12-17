@@ -173,7 +173,11 @@ def policy_from_name(name: str, *, weights: TunableWeights | None = None) -> Rol
         return HeuristicRolloutPolicy()
     if name == "tuned":
         return TunableRolloutPolicy(weights=weights or TunableWeights())
-    raise ValueError(f"Unsupported self-play policy: {name!r}. Supported: random, heuristic, tuned.")
+    if name == "population":
+        from ofc_solver.opponent_model import PopulationOpponentPolicy
+
+        return PopulationOpponentPolicy()
+    raise ValueError(f"Unsupported self-play policy: {name!r}. Supported: random, heuristic, tuned, population.")
 
 
 def _match_main(argv: list[str] | None = None) -> int:
@@ -189,8 +193,8 @@ def _match_main(argv: list[str] | None = None) -> int:
         prog="python3 -m ofc_solver.selfplay",
         description="Play a self-play match between two policies.",
     )
-    parser.add_argument("--policy-a", default="heuristic", help="PLAYER_0 policy: random, heuristic, tuned")
-    parser.add_argument("--policy-b", default="tuned", help="PLAYER_1 policy: random, heuristic, tuned")
+    parser.add_argument("--policy-a", default="heuristic", help="PLAYER_0 policy: random, heuristic, tuned, population")
+    parser.add_argument("--policy-b", default="tuned", help="PLAYER_1 policy: random, heuristic, tuned, population")
     parser.add_argument("--weights-a", default=None, help="Weights JSON for a tuned PLAYER_0")
     parser.add_argument("--weights-b", default=None, help="Weights JSON for a tuned PLAYER_1")
     parser.add_argument("--hands", type=int, default=100)
