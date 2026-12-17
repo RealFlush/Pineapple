@@ -122,6 +122,10 @@ def analyze_player_decision(
     placed_board = _placement_board(parsed_cards, actual.get("placements"), expected_placements)
     if phase == "initial":
         chosen_board = placed_board
+        for index, opponent in enumerate(opponent_boards):
+            opponent_count = len(opponent.top) + len(opponent.middle) + len(opponent.bottom)
+            if opponent_count not in (0, 5):
+                raise ValueError(f"opponents[{index}] must have either 0 or 5 cards during initial-deal analysis")
         if set(chosen_board.top + chosen_board.middle + chosen_board.bottom) != set(parsed_cards):
             raise ValueError("Every initial-deal card must be placed")
         if current_board != Board():
