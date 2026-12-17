@@ -250,7 +250,7 @@ rank_actions_from_state and rank_actions_from_observation now use common random 
 - the observation sampler and rollout RNG use separate streams, so sampling hidden cards does not shift the future-draw sequence;
 - fixed seeds remain reproducible.
 
-This is a variance-reduction technique for differences between actions. It does not make the rollout policy stronger and does not remove bias caused by a weak continuation policy. The per-action stddev remains the marginal rollout standard deviation; confidence intervals for paired EV differences are a separate follow-up.
+This is a variance-reduction technique for differences between actions. It does not make the rollout policy stronger and does not remove bias caused by a weak continuation policy. Each returned move estimate now also includes candidate-minus-leader paired EV gap and a normal-approximation 95% interval computed from per-scenario differences. The interval is descriptive after selecting the leader (not selection-adjusted); with one rollout the interval is omitted. This makes the common-random-number benefit visible instead of reporting only marginal per-action variance.
 
 ### Phase 2: EV calibration and benchmark quality
 
@@ -284,3 +284,18 @@ Only after the evaluation harness is stable, optimize the placement policy. Use 
 - fixed-seed rankings are deterministic;
 - no policy improvement is accepted solely on the training self-play sample;
 - report mean points per hand, paired confidence interval, foul rate, Fantasyland entry/stay rates, and runtime against the frozen average-opponent suite.
+
+
+### Phase 2a: Paired EV uncertainty (implemented)
+
+`MoveEstimate` now exposes:
+
+- `paired_ev_gap_to_top`: candidate mean EV minus the top-ranked action mean EV, using the same scenario index for both actions;
+- `paired_ev_ci_lower_to_top` and `paired_ev_ci_upper_to_top`: a 95% normal-approximation interval over paired differences;
+- intervals are `None` when only one rollout is available.
+
+The interval is explicitly descriptive after choosing the leader; it is not a
+selection-adjusted confidence interval and must not be interpreted as proof
+that the selected action is truly optimal. The next calibration step is to
+compare low-budget estimates against independent high-budget references on a
+held-out corpus.
