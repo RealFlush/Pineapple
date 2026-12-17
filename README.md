@@ -32,6 +32,18 @@ python3 -m ofc_analysis.cli solve-move scenarios/regression/immediate_scoring.js
 python3 -m ofc_analysis.cli solve-move scenarios/regression/immediate_scoring.json --observer player_0 --rollouts 100 --seed 123 --policy heuristic
 ```
 
+Model the opponent inside EV: `--opponent-policy` plays the opponent's simulated rollout decisions with a different policy, so EV is estimated against the modeled opponent rather than against the root policy playing both seats. Each estimate also reports simulated foul probability, Fantasyland probability, and mean royalties:
+
+```bash
+python3 -m ofc_analysis.cli solve-move scenarios/regression/immediate_scoring.json --observer player_0 --rollouts 100 --seed 123 --policy heuristic --opponent-policy population --json
+```
+
+Look ahead over several draw decisions with multi-level beam search:
+
+```bash
+python3 -m ofc_analysis.cli solve-move scenarios/regression/immediate_scoring.json --observer player_0 --rollouts 3 --seed 123 --policy heuristic --beam-search --beam-samples 8 --beam-width 6 --beam-depth 4 --json
+```
+
 More rollouts usually produce less noisy estimates but take longer. The seed makes results reproducible.
 
 ## Run Solver Benchmarks
@@ -57,7 +69,20 @@ Calibrate EV estimates against a nested high-budget reference on the fixed bench
 python3 -m ofc_solver.ev_calibration scenarios/benchmarks/solver_diagnostics.json --policy heuristic --budgets 25 50 100 --reference-rollouts 500 --json > ev_calibration.json
 ```
 
-The report includes top-action agreement, reference regret, and per-action EV error. The reference is a higher-budget rollout estimate using the same scenario-seed prefix; it is a convergence reference, not independent ground truth.
+The report includes top-action agreement, reference regret, per-action EV error, and selected-action foul/Fantasyland/royalty aggregates. The reference is a higher-budget rollout estimate using the same scenario-seed prefix; it is a convergence reference, not independent ground truth. Use `--holdout-fraction` to split the manifest into disjoint tune and holdout partitions, and `--independent-check N` to re-simulate each selected action on fresh unpaired streams with absolute EV error and a z-score:
+
+```bash
+python3 -m ofc_solver.ev_calibration scenarios/benchmarks/solver_diagnostics.json --policy heuristic --budgets 25 50 --reference-rollouts 200 --holdout-fraction 0.3 --independent-check 100 --json > ev_calibration.json
+```
+
+## Board Prospects (Probability Engine)
+
+Estimate board-level probabilities for one seat: foul risk, Fantasyland entry/stay chances, expected royalties, and per-row final category distributions. Every sample deals the whole remaining hand over a fresh hidden-card assignment, so row probabilities respect the joint distribution of unseen cards:
+
+```bash
+python3 -m ofc_solver.probability_engine scenarios/regression/initial_deal.json --observer player_1 --samples 200 --seed 42
+python3 -m ofc_solver.probability_engine scenarios/regression/initial_deal.json --observer player_1 --samples 200 --seed 42 --json
+```
 
 ## Self-Play Training
 
