@@ -34,6 +34,7 @@ from ofc_web.game import (
     start_game,
 )
 from ofc_web.persistence import MatchStore
+from ofc_multiway.table_analysis import analyze_player_decision
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = ROOT / "web"
@@ -264,6 +265,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._game_summary(body)
             elif path == "/api/game/archive":
                 self._game_archive(body)
+            elif path == "/api/table/analyze":
+                self._table_analyze(body)
             else:
                 self._send(404, {"error": "Not found"})
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
@@ -418,6 +421,37 @@ class Handler(BaseHTTPRequestHandler):
         session = _game_session(body)
         with session.lock:
             self._send(200, match_summary(session))
+
+    def _table_analyze(self, body: dict[str, Any]) -> None:
+        player_count = body.get("player_count")
+        phase = body.get("phase")
+        cards = body.get("cards")
+        board = body.get("board")
+        opponents = body.get("opponents")
+        actual = body.get("actual")
+        if not isinstance(player_count, int) or isinstance(player_count, bool):
+            raise ValueError("player_count must be 2 or 3")
+        if not isinstance(phase, str):
+            raise ValueError("phase must be initial or draw")
+        if not isinstance(cards, list):
+            raise ValueError("cards must be an array of dealt card tokens")
+        if not isinstance(opponents, list):
+            raise ValueError("opponents must be an array of public boards")
+        if not isinstance(actual, dict):
+            raise ValueError("actual must contain placements and optional discard")
+        n_sims = body.get("n_sims", 100)
+        seed = body.get("seed", 1)
+        result = analyze_player_decision(
+            player_count=player_count,
+            phase=phase,
+            cards=cards,
+            board=board,
+            opponents=opponents,
+            actual=actual,
+            n_sims=n_sims,
+            seed=seed,
+        )
+        self._send(200, result)
 
     def _game_archive(self, body: dict[str, Any]) -> None:
         if MATCH_STORE is None:
