@@ -119,9 +119,10 @@ def analyze_player_decision(
         raise ValueError("seed must be an integer")
 
     expected_placements = 5 if phase == "initial" else 2
-    chosen_board = _placement_board(parsed_cards, actual.get("placements"), expected_placements)
+    placed_board = _placement_board(parsed_cards, actual.get("placements"), expected_placements)
     if phase == "initial":
-        if set(card for card in parsed_cards if card in set(chosen_board.top + chosen_board.middle + chosen_board.bottom)) != set(parsed_cards):
+        chosen_board = placed_board
+        if set(chosen_board.top + chosen_board.middle + chosen_board.bottom) != set(parsed_cards):
             raise ValueError("Every initial-deal card must be placed")
         if current_board != Board():
             raise ValueError("Initial-deal analysis requires an empty actor board")
@@ -136,11 +137,14 @@ def analyze_player_decision(
         if not isinstance(discard_token, str):
             raise ValueError("A discard card is required for a draw decision")
         discard = parse_card(discard_token)
-        placed_cards = set(chosen_board.top + chosen_board.middle + chosen_board.bottom)
+        placed_cards = set(placed_board.top + placed_board.middle + placed_board.bottom)
         if discard not in parsed_cards or discard in placed_cards or placed_cards != set(parsed_cards) - {discard}:
             raise ValueError("Discard must be the one dealt card that was not placed")
-        if len(set(chosen_board.top + chosen_board.middle + chosen_board.bottom)) != 2:
-            raise ValueError("Exactly two cards must be placed on a draw")
+        chosen_board = Board(
+            top=current_board.top + placed_board.top,
+            middle=current_board.middle + placed_board.middle,
+            bottom=current_board.bottom + placed_board.bottom,
+        )
         ranked = rank_draw_options(
             current_board, parsed_cards, opponent_boards, n_sims=n_sims, seed=seed, workers=1
         )
