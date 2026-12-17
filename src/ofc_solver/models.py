@@ -55,6 +55,13 @@ class MoveEstimate:
     paired_ev_gap_to_top: float | None = None
     paired_ev_ci_lower_to_top: float | None = None
     paired_ev_ci_upper_to_top: float | None = None
+    # Rollout outcome aggregates. None when every evaluation came from an
+    # exact search path that did not run full rollouts.
+    root_foul_probability: float | None = None
+    opponent_foul_probability: float | None = None
+    fantasyland_probability: float | None = None
+    opponent_fantasyland_probability: float | None = None
+    mean_root_royalties: float | None = None
 
 
 @dataclass(frozen=True)

@@ -60,7 +60,7 @@ class SolverMonteCarloTest(unittest.TestCase):
         )
 
         self.assertEqual(2, len(observed))
-        self.assertEqual([scenario_seeds, scenario_seeds], list(observed.values()))
+        self.assertEqual([list(scenario_seeds), list(scenario_seeds)], list(observed.values()))
 
     def test_rank_actions_reports_paired_ev_gap_and_confidence_interval(self) -> None:
         state = solver_final_draw_state(enters_fantasyland=False)

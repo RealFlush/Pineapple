@@ -350,3 +350,87 @@ performance on the same seeds.
 Create records from a state/action pair with `decision_record(state, action)`, persist them with `write_decisions(path, records)`, and load them with `EmpiricalOpponentPolicy.from_jsonl(path)`. The model uses exact-context counts, then occupancy-level and street-level backoff, and samples only from engine-generated legal actions. If no matching data exists it falls back to the existing population prior.
 
 **Data limitation:** this is an ingestion/model interface, not a trained population model. No real-player corpus is bundled, so the existing 15/55/30 prior remains the fallback. Records must be collected from player-visible decision logs; do not export opponent private draws, hidden discards, or concealed Fantasyland cards. Split data by player/session or hand before tuning and evaluation to prevent leakage.
+
+## Phase 2c: Opponent policy inside EV ranking
+
+`run_rollout`, the Fantasyland continuation simulation, and both ranking
+entrypoints now accept an `opponent_policy`. When set, the non-root seat's
+simulated decisions come from that policy, so EV is estimated against the
+modeled opponent instead of the root policy playing both seats. `solve-move`
+exposes `--opponent-policy`. Every `MoveEstimate` also aggregates rollout
+outcomes: root/opponent foul probability, Fantasyland probability, and mean
+root royalties. These are `None` when evaluation ran through exact search
+paths without full rollouts.
+
+## Phase 2d: Calibration extensions
+
+The calibration harness gained three complements to the nested reference:
+
+- outcome aggregates per case (selected-action foul probability, Fantasyland
+  probability, mean royalties) and per-action foul-probability MAE against
+  the reference;
+- `--holdout-fraction` deterministically partitions a manifest into disjoint
+  tune and holdout partitions reported side by side;
+- `--independent-check N` re-simulates each selected action on fresh unpaired
+  random streams and reports absolute EV error with a z-score. This is the
+  only check that does not share the CRN prefix with the low-budget estimate.
+- calibration rollouts accept `--opponent-policy`.
+
+## Phase 3c: Board probability engine
+
+`src/ofc_solver/probability_engine.py` estimates board-level prospects for one
+seat by simulating the remaining hand many times over fresh hidden-card
+assignments: foul probability, Fantasyland entry/stay probability, expected
+royalties, and per-row final category distributions. Because each sample deals
+the entire remainder of the hand, row probabilities respect the joint
+distribution of unseen cards (one card cannot fill two rows, and shared unseen
+cards are consumed in correct turn order). CLI:
+`python3 -m ofc_solver.probability_engine scenario.json --observer ...`.
+
+## Phase 4: Fantasyland continuation value
+
+`src/ofc_solver/fantasyland_value.py` measures the Fantasyland entry value in
+points by simulating full Fantasyland hands through the engine (expected
+zero-sum for the Fantasyland seat, cached per config/samples/seed). With a
+default configuration it measures roughly +15 points per hand; the previous
+fixed 500-unit bonus implicitly assumed 12.5 points. `TunableRolloutPolicy`
+accepts `calibrate_fantasyland_value=True` (plus `fantasyland_value_samples`
+and `fantasyland_value_seed`) to replace the fixed bonus with
+`ROYALTY_UNIT_SCORE * measured_value`; the default remains backward
+compatible. The heuristic policy keeps its fixed bonus so existing benchmark
+baselines stay comparable.
+
+## Phase 5: Multi-level beam search
+
+`src/ofc_solver/beam_search.py` extends bounded search across draw decisions:
+expand legal placements level by level, prune to the most promising board
+shapes with a fast static scorer, and evaluate surviving leaves with
+greedy-completed rollouts, exact terminal scoring, and the standard one-hand
+Fantasyland continuation. Future-card uncertainty is handled by shuffling the
+remaining undealt cards per leaf rollout. `solve-move` exposes `--beam-search`
+with `--beam-samples`, `--beam-width`, and `--beam-depth`.
+
+## Phase 6: Paired tuner with promotion guardrails
+
+The weight tuner now promotes candidates only when the improvement is
+credible:
+
+- every iteration plays seat-swapped champion-versus-mutant matches, so the
+  paired advantage cancels seat bias;
+- `--evals-per-iteration` independent seed blocks produce a normal-approx
+  confidence interval; promotion requires the interval to clear
+  `--accept-margin`;
+- a foul-rate guardrail (`--max-foul-rate-increase`) rejects candidates that
+  foul more than the champion;
+- `--validation-hands` runs a held-out paired check that must confirm the
+  advantage before promotion;
+- Gaussian mutation with 1/5-rule step-size adaptation replaces uniform
+  multiplicative mutation (`--no-adapt-step-size` disables it). CMA-ES remains
+  the natural next optimizer once this harness is stable.
+
+## Test fixes
+
+Two main-branch tests could never pass and were corrected: the paired
+scenario-seed test compared tuples against the lists it collected itself, and
+the empirical-opponent session-metadata test expected the button player when
+the first acting player is the non-button seat.

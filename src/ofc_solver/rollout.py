@@ -30,6 +30,8 @@ class RolloutResult:
     root_player_fouled: bool = False
     opponent_fouled: bool = False
     both_players_fouled: bool = False
+    root_player_royalties: int = 0
+    opponent_royalties: int = 0
     root_player_next_fantasyland: bool = False
     opponent_next_fantasyland: bool = False
     policy_decision_count: int = 0
@@ -168,8 +170,14 @@ def run_rollout(
     root_player: PlayerId,
     rng: random.Random,
     policy: RolloutPolicy,
+    opponent_policy: RolloutPolicy | None = None,
 ) -> RolloutResult:
-    """Run one simulated continuation from a root state and action."""
+    """Run one simulated continuation from a root state and action.
+
+    When ``opponent_policy`` is supplied, the non-root player's simulated
+    decisions come from that policy instead of ``policy``.  The default keeps
+    the historical behavior where one policy plays both seats.
+    """
 
     if state.phase not in SUPPORTED_ROOT_PHASES:
         raise ValueError(
@@ -178,7 +186,13 @@ def run_rollout(
         )
 
     state_after_root = apply_action(state, root_action)
-    terminal_state, current_result, current_trace = _simulate_to_terminal(state_after_root, rng=rng, policy=policy)
+    terminal_state, current_result, current_trace = _simulate_to_terminal(
+        state_after_root,
+        rng=rng,
+        policy=policy,
+        root_player=root_player,
+        opponent_policy=opponent_policy,
+    )
     current_value = _value_for_player(current_result, root_player)
     root_breakdown, opponent_breakdown = _breakdowns_for_player(current_result, root_player)
 
@@ -188,6 +202,7 @@ def run_rollout(
         root_player=root_player,
         rng=rng,
         policy=policy,
+        opponent_policy=opponent_policy,
     )
     continuation_value = continuation.value
     continuation_hands_simulated = continuation.hands_simulated
@@ -203,6 +218,8 @@ def run_rollout(
         root_player_fouled=root_breakdown.fouled,
         opponent_fouled=opponent_breakdown.fouled,
         both_players_fouled=root_breakdown.fouled and opponent_breakdown.fouled,
+        root_player_royalties=0 if root_breakdown.fouled else root_breakdown.royalties,
+        opponent_royalties=0 if opponent_breakdown.fouled else opponent_breakdown.royalties,
         root_player_next_fantasyland=terminal_state.next_hand_fantasyland[player_index(root_player)],
         opponent_next_fantasyland=terminal_state.next_hand_fantasyland[1 - player_index(root_player)],
         policy_decision_count=combined_trace.policy_decision_count,
@@ -218,6 +235,7 @@ def simulate_one_fantasyland_continuation(
     root_player: PlayerId,
     rng: random.Random,
     policy: RolloutPolicy,
+    opponent_policy: RolloutPolicy | None = None,
 ) -> ContinuationSimulationResult:
     """Simulate the rollout convention's single immediate Fantasyland hand.
 
@@ -241,7 +259,13 @@ def simulate_one_fantasyland_continuation(
         )
 
     next_state = advance_after_showdown(terminal_state, current_result, sample_next_deck(rng=rng))
-    _, continuation_result, continuation_trace = _simulate_to_terminal(next_state, rng=rng, policy=policy)
+    _, continuation_result, continuation_trace = _simulate_to_terminal(
+        next_state,
+        rng=rng,
+        policy=policy,
+        root_player=root_player,
+        opponent_policy=opponent_policy,
+    )
     return ContinuationSimulationResult(
         value=_value_for_player(continuation_result, root_player),
         hands_simulated=1,
@@ -257,14 +281,28 @@ def _simulate_to_terminal(
     *,
     rng: random.Random,
     policy: RolloutPolicy,
+    root_player: PlayerId | None = None,
+    opponent_policy: RolloutPolicy | None = None,
 ) -> tuple[GameState, TerminalResult, RolloutPolicyTrace]:
     trace = RolloutPolicyTrace()
     while state.phase not in {HandPhase.SHOWDOWN, HandPhase.TERMINAL}:
-        action, decision_trace = _choose_policy_action(policy, state, rng=rng)
+        acting_policy = _policy_for_seat(policy, opponent_policy, state.acting_player, root_player)
+        action, decision_trace = _choose_policy_action(acting_policy, state, rng=rng)
         trace = trace.combine(decision_trace)
         state = apply_action(state, action)
     terminal_state, result = showdown(state)
     return terminal_state, result, trace
+
+
+def _policy_for_seat(
+    policy: RolloutPolicy,
+    opponent_policy: RolloutPolicy | None,
+    acting_player: PlayerId,
+    root_player: PlayerId | None,
+) -> RolloutPolicy:
+    if opponent_policy is None or root_player is None:
+        return policy
+    return policy if acting_player == root_player else opponent_policy
 
 
 def _choose_policy_action(

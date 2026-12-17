@@ -40,6 +40,7 @@ from ofc_solver.benchmark import (
     run_root_action_risk_benchmark,
 )
 from ofc_solver.full_hand_benchmark import run_full_hand_benchmark
+from ofc_solver.beam_search import BeamSearchConfig
 from ofc_solver.monte_carlo import rank_actions_from_observation
 from ofc_solver.policy_registry import POLICY_NAMES, policy_from_name
 from ofc_solver.early_search import EarlySearchConfig
@@ -124,6 +125,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 recommended_root_risk=args.recommended_root_risk,
                 recommended_initial_early_search=args.recommended_initial_early_search,
                 recommended_final_draw_auto=args.recommended_final_draw_auto,
+                opponent_policy=(
+                    policy_from_name(args.opponent_policy) if args.opponent_policy else None
+                ),
+                beam_search=args.beam_search,
+                beam_search_config=BeamSearchConfig(
+                    samples=args.beam_samples,
+                    beam_width=args.beam_width,
+                    max_depth=args.beam_depth,
+                ) if args.beam_search else None,
             )
             output = render_move_analysis(analysis, as_json=args.as_json)
             _emit(output, as_json=args.as_json)
@@ -378,6 +388,20 @@ def _build_parser() -> argparse.ArgumentParser:
     solve_move.add_argument("--rollouts", type=int, required=True)
     solve_move.add_argument("--seed", required=True)
     solve_move.add_argument("--policy", choices=POLICY_NAMES, default="random")
+    solve_move.add_argument(
+        "--opponent-policy",
+        choices=POLICY_NAMES,
+        default=None,
+        help="Policy simulated for the opponent's rollout decisions; default plays the root policy in both seats.",
+    )
+    solve_move.add_argument(
+        "--beam-search",
+        action="store_true",
+        help="Evaluate draw actions with multi-level beam search over sampled future draws.",
+    )
+    solve_move.add_argument("--beam-samples", type=int, default=8, help="Leaf rollouts per beam state.")
+    solve_move.add_argument("--beam-width", type=int, default=6, help="States kept per search level.")
+    solve_move.add_argument("--beam-depth", type=int, default=4, help="Search depth in draw decisions.")
     solve_move.add_argument("--root-action-risk", action="store_true", help="Apply root-only risk scoring.")
     solve_move.add_argument(
         "--root-action-risk-config",
