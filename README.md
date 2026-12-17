@@ -105,3 +105,11 @@ To choose a solver suggestion, type its displayed rank, such as `1` for the top 
 To choose a specific legal action after typing `list`, use `action N`.
 For opponent draw turns, enter only the 2 visible placed cards and then their rows;
 hidden discards are tracked internally as unknown cards.
+
+
+### Population opponent model
+
+The solver includes a configurable population-mixture opponent policy built
+from random, heuristic, and tunable behavior. Its default weights are a
+transparent starting prior, not a claim about measured player frequencies.
+Use `--policy population` in solver benchmarks or `population` in self-play.
