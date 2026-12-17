@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 import json
 import random
+import threading
 from pathlib import Path
 from typing import Iterable, Mapping
 
@@ -29,20 +30,35 @@ class DecisionRecord:
     backoff_key: str
     phase_key: str
     action_key: str
+    session_id: str | None = None
+    player_id: str | None = None
 
     def to_dict(self) -> dict[str, str]:
-        return {"feature_key": self.feature_key, "backoff_key": self.backoff_key,
-                "phase_key": self.phase_key, "action_key": self.action_key}
+        value = {"feature_key": self.feature_key, "backoff_key": self.backoff_key,
+                 "phase_key": self.phase_key, "action_key": self.action_key}
+        if self.session_id is not None:
+            value["session_id"] = self.session_id
+        if self.player_id is not None:
+            value["player_id"] = self.player_id
+        return value
 
     @classmethod
     def from_dict(cls, value: Mapping[str, object]) -> "DecisionRecord":
         fields = ("feature_key", "backoff_key", "phase_key", "action_key")
         if any(not isinstance(value.get(field), str) or not value[field] for field in fields):
             raise ValueError("Decision record requires non-empty string keys")
-        return cls(*(str(value[field]) for field in fields))
+        session_id = value.get("session_id")
+        player_id = value.get("player_id")
+        if session_id is not None and not isinstance(session_id, str):
+            raise ValueError("session_id must be a string")
+        if player_id is not None and not isinstance(player_id, str):
+            raise ValueError("player_id must be a string")
+        return cls(*(str(value[field]) for field in fields), session_id, player_id)
 
 
-def decision_record(state: GameState, action: GameAction) -> DecisionRecord:
+def decision_record(
+    state: GameState, action: GameAction, *, session_id: str | None = None
+) -> DecisionRecord:
     """Build a training record from the acting player's information only."""
     if state.phase not in {HandPhase.INITIAL_DEAL, HandPhase.DRAW, HandPhase.FANTASYLAND_SET}:
         raise ValueError(f"Cannot record a decision during {state.phase.value}")
@@ -74,7 +90,33 @@ def decision_record(state: GameState, action: GameAction) -> DecisionRecord:
     parts = ["D" if card == discard else row_by_card.get(card, "?") for card in draw]
     if "?" in parts:
         raise ValueError("Action does not account for every card in the private draw")
-    return DecisionRecord(feature_key, backoff_key, phase_key, json.dumps(parts, separators=(",", ":")))
+    return DecisionRecord(
+        feature_key, backoff_key, phase_key, json.dumps(parts, separators=(",", ":")),
+        session_id=session_id, player_id=state.acting_player.value,
+    )
+
+
+_APPEND_LOCK = threading.Lock()
+
+
+def append_decision(
+    path: str | Path, state: GameState, action: GameAction, *, session_id: str
+) -> DecisionRecord:
+    """Append one acting-player decision to a JSONL corpus.
+
+    The caller must pass the state before applying the action. Session metadata
+    supports leakage-safe train/validation splits by complete hand/session.
+    """
+    if not session_id:
+        raise ValueError("session_id must be non-empty")
+    record = decision_record(state, action, session_id=session_id)
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(record.to_dict(), sort_keys=True) + "\n"
+    with _APPEND_LOCK:
+        with destination.open("a", encoding="utf-8") as stream:
+            stream.write(line)
+    return record
 
 
 def write_decisions(path: str | Path, records: Iterable[DecisionRecord]) -> int:
@@ -167,5 +209,5 @@ def _action_key(action: GameAction, draw: tuple[Card, ...]) -> str:
                       separators=(",", ":"))
 
 
-__all__ = ["DecisionRecord", "EmpiricalOpponentPolicy", "decision_record",
-           "load_decisions", "write_decisions"]
+__all__ = ["DecisionRecord", "EmpiricalOpponentPolicy", "append_decision",
+           "decision_record", "load_decisions", "write_decisions"]
