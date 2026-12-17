@@ -341,3 +341,12 @@ Use it in solver benchmarks with `--policy population`, or in self-play with
 `--policy-a population` / `--policy-b population`. Compare candidate policies
 against this fixed baseline on a held-out seed range; do not tune and report
 performance on the same seeds.
+
+
+## Phase 3b: Empirical decision model (corpus-backed)
+
+`src/ofc_solver/empirical_opponent.py` adds a corpus-backed policy. A JSONL row stores a coarse acting-player context and the chosen placement pattern (row assignment for each card in the acting player's draw). Context includes street, row occupancy/capacity, Fantasyland status, draw length, rank-pair/trips texture, suit concentration, and rank span.
+
+Create records from a state/action pair with `decision_record(state, action)`, persist them with `write_decisions(path, records)`, and load them with `EmpiricalOpponentPolicy.from_jsonl(path)`. The model uses exact-context counts, then occupancy-level and street-level backoff, and samples only from engine-generated legal actions. If no matching data exists it falls back to the existing population prior.
+
+**Data limitation:** this is an ingestion/model interface, not a trained population model. No real-player corpus is bundled, so the existing 15/55/30 prior remains the fallback. Records must be collected from player-visible decision logs; do not export opponent private draws, hidden discards, or concealed Fantasyland cards. Split data by player/session or hand before tuning and evaluation to prevent leakage.
