@@ -202,3 +202,35 @@ Interpretation:
 - The next solver-policy work should address root-action risk directly rather
   than relying only on rollout policy improvements after a root action is
   already fixed.
+
+## Self-Play Weight Tuning
+
+Added a self-play layer on top of the engine for gradual placement improvement:
+
+- `TunableRolloutPolicy` in `src/ofc_solver/tunable_policy.py`: a greedy policy
+  that scores candidate actions as a weighted linear combination of the same
+  board features the heuristic uses (row strength, open capacity, shape,
+  survivability, discard value, royalties, Fantasyland entry/stay). The default
+  weights reproduce the heuristic scorer; foul and cross-row ordering penalties
+  stay fixed and untunable.
+- `src/ofc_solver/selfplay.py`: the arena. `play_hand` plays one full hand
+  between two policies, and `play_match` plays a multi-hand match with real
+  Fantasyland continuation hands via `advance_after_showdown`. Summaries track
+  zero-sum points, foul rates, and Fantasyland rates.
+- `src/ofc_solver/weight_tuner.py`: the trainer. Each iteration mutates the
+  champion weights, plays a seeded champion-versus-mutant match, and promotes
+  the mutant when it outscores the champion. Optional `--workers` splits the
+  evaluation across processes. The output JSON contains the champion weights,
+  the full history, and a final champion-versus-defaults match.
+
+Commands:
+
+```bash
+python3 -m ofc_solver.selfplay --policy-a heuristic --policy-b tuned --hands 100 --seed 42
+python3 -m ofc_solver.weight_tuner --hands-per-eval 100 --iterations 50 --seed 42 --workers 4 --output tuned_weights.json
+python3 -m ofc_solver.selfplay --policy-a tuned --weights-a tuned_weights.json --policy-b heuristic --hands 500 --seed eval
+```
+
+A six-iteration smoke run (30 hands per evaluation) already produced a champion
+that beat the default weights, confirming the loop improves placement without
+any engine changes.
