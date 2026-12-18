@@ -87,7 +87,7 @@ function updateBoards(){
 function updateHistory(){
  const root=$("history");root.textContent="";
  if(!game.history.length){root.textContent="Пока ходов нет.";return}
- game.history.forEach(h=>{const d=document.createElement("div");d.className="history-item";d.textContent="Раунд "+(h.round+1)+" · "+h.name+" · "+h.cards.join(" ")+" → "+h.placements.map(x=>x.card+" "+x.row).join(", ")+(h.discard?" · сброс "+h.discard:"")+" · потеря EV "+(h.evLost==null?"—":h.evLost.toFixed(2));root.append(d)})
+ game.history.forEach(h=>{const d=document.createElement("div");d.className="history-item";d.textContent="Раунд "+(h.round+1)+" · "+h.name+" · "+h.cards.join(" ")+" → "+h.placements.map(x=>x.card+" "+x.row).join(", ")+(h.discard?" · сброс "+h.discard:"")+" · FL "+(h.flProbability*100).toFixed(1)+"% · потеря EV "+(h.evLost==null?"—":h.evLost.toFixed(2));root.append(d)})
 }
 function renderTurn(){
  const p=current(),mine=p===game.hero,isInitial=phase()==="initial";
@@ -115,8 +115,9 @@ function renderAdvice(r){
  const best=document.createElement("div");best.className="option best";
  const title=document.createElement("b");title.textContent="Лучший вариант · EV "+r.best.ev.toFixed(2)+" ± "+r.best.stderr.toFixed(2);best.append(title);
  const desc=document.createElement("p");desc.className="note";desc.textContent=r.best.board_text+(r.best.discard?" · сброс "+r.best.discard:"");best.append(desc);
+ const fl=document.createElement("p");fl.className="note";fl.textContent="Fantasyland: шанс входа "+(r.best.fantasyland_probability*100).toFixed(1)+"% · влияние на EV "+r.best.fantasyland_ev.toFixed(2)+" очка · ценность входа "+r.fantasyland_value_points.toFixed(2)+" очка на соперника";best.append(fl);
  const use=document.createElement("button");use.textContent="Подставить лучший вариант в фактический ход";use.onclick=()=>fillBest(r.best);best.append(use);root.append(best);
- r.options.slice(1,7).forEach((o,i)=>{const d=document.createElement("div");d.className="option";const b=document.createElement("b");b.textContent="Вариант "+(i+2)+" · EV "+o.ev.toFixed(2);d.append(b);const p=document.createElement("p");p.className="note";p.textContent=o.board_text+(o.discard?" · сброс "+o.discard:"");d.append(p);const btn=document.createElement("button");btn.className="secondary";btn.textContent="Выбрать этот вариант";btn.onclick=()=>fillBest(o);d.append(btn);root.append(d)})
+ r.options.slice(1,7).forEach((o,i)=>{const d=document.createElement("div");d.className="option";const b=document.createElement("b");b.textContent="Вариант "+(i+2)+" · EV "+o.ev.toFixed(2);d.append(b);const p=document.createElement("p");p.className="note";p.textContent=o.board_text+(o.discard?" · сброс "+o.discard:"")+" · FL "+(o.fantasyland_probability*100).toFixed(1)+"% · FL EV "+o.fantasyland_ev.toFixed(2);d.append(p);const btn=document.createElement("button");btn.className="secondary";btn.textContent="Выбрать этот вариант";btn.onclick=()=>fillBest(o);d.append(btn);root.append(d)})
 }
 function fillBest(o){
  const old=game.players[current()].board,now=o.board,added=[];
@@ -156,7 +157,7 @@ $("confirm").onclick=async()=>{
  const body=makeRequest(cards,{placements,discard});$("confirm").disabled=true;$("status").textContent="Проверяю EV фактического хода…";
  const analysis=await postAnalysis(body);
  player.board=next;cards.forEach(c=>game.used.add(c));if(discard)game.used.add(discard);
- game.history.push({round:game.round,name:playerName(actor),cards,placements,discard,evLost:analysis.ev_lost,bestEv:analysis.best.ev,actualEv:analysis.actual.ev,rank:analysis.best_rank});
+ game.history.push({round:game.round,name:playerName(actor),cards,placements,discard,evLost:analysis.ev_lost,bestEv:analysis.best.ev,actualEv:analysis.actual.ev,rank:analysis.best_rank,flProbability:analysis.actual.fantasyland_probability,flEv:analysis.actual.fantasyland_ev,opponentFlProbability:analysis.actual.opponent_fantasyland_probability});
  game.turnNumber++;game.turnInRound++;
  if(game.turnInRound>=game.order.length){game.turnInRound=0;game.round++}
  if(game.round>=5){showFinished();return}
@@ -166,12 +167,11 @@ $("confirm").onclick=async()=>{
 function showFinished(){
  $("turnPanel").classList.add("hidden");$("finished").classList.remove("hidden");updateBoards();updateHistory();
  const root=$("finalSummary");root.textContent="";
- const table=document.createElement("div");
  game.players.forEach((p,i)=>{const h=document.createElement("h3");h.textContent=playerName(i);root.append(h);const b=document.createElement("p");b.className="note";b.textContent=boardText(p.board);root.append(b);
-  const own=game.history.filter(x=>x.name===playerName(i));const loss=own.reduce((a,x)=>a+(x.evLost||0),0);const line=document.createElement("div");line.className="metric";line.innerHTML="<span>Суммарная потеря EV по решениям</span><b>"+loss.toFixed(2)+"</b>";root.append(line);
-  own.forEach(x=>{const d=document.createElement("p");d.className="note";d.textContent="Раунд "+(x.round+1)+": EV фактический "+x.actualEv.toFixed(2)+" / лучший "+x.bestEv.toFixed(2)+" / потеря "+x.evLost.toFixed(2);root.append(d)})
+  const own=game.history.filter(x=>x.name===playerName(i));const loss=own.reduce((a,x)=>a+(x.evLost||0),0);const line=document.createElement("div");line.className="metric";const label=document.createElement("span");label.textContent="Суммарная потеря EV по решениям";const value=document.createElement("b");value.textContent=loss.toFixed(2);line.append(label,value);root.append(line);
+  own.forEach(x=>{const d=document.createElement("p");d.className="note";d.textContent="Раунд "+(x.round+1)+": EV фактический "+x.actualEv.toFixed(2)+" / лучший "+x.bestEv.toFixed(2)+" / потеря "+x.evLost.toFixed(2)+" / шанс Fantasyland "+(x.flProbability*100).toFixed(1)+"% / вклад FL "+x.flEv.toFixed(2);root.append(d)})
  });
- const note=document.createElement("p");note.className="note";note.textContent="Сравнение EV каждого хода выполнено с перспективы самого игрока, который ходил. Потеря EV соперника не равна автоматически числу очков, которое получил ты. Итоговый точный счёт здесь не рассчитывается: для него потребуется полноценный multiway showdown с известными сбросами и Fantasyland.";root.append(note)
+ const note=document.createElement("p");note.className="note";note.textContent="Сравнение EV каждого хода выполнено с перспективы самого игрока, который ходил. Потеря EV соперника не равна автоматически числу очков, которое получил ты. Fantasyland учтён как приближённая парная ценность следующей раздачи; точный итоговый multiway showdown со скрытыми сбросами здесь пока не рассчитывается.";root.append(note)
 }
 $("back").onclick=()=>{game=null;$("turnPanel").classList.add("hidden");$("setup").classList.remove("hidden")};
 $("newHand").onclick=()=>{game=null;$("finished").classList.add("hidden");$("setup").classList.remove("hidden");$("boards").innerHTML='<p class="note">После начала раздачи здесь появятся доски всех игроков.</p>';$("history").innerHTML='<p class="note">Пока ходов нет.</p>'};
