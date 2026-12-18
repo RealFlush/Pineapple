@@ -443,8 +443,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("cards must be an array of dealt card tokens")
         if not isinstance(opponents, list):
             raise ValueError("opponents must be an array of public boards")
-        if not isinstance(actual, dict):
-            raise ValueError("actual must contain placements and optional discard")
+        if actual is not None and not isinstance(actual, dict):
+            raise ValueError("actual must be an object when supplied")
         n_sims = body.get("n_sims", 100)
         seed = body.get("seed", 1)
         result = analyze_player_decision(
