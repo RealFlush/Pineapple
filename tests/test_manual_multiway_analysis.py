@@ -117,6 +117,33 @@ class ManualMultiwayAnalysisTests(unittest.TestCase):
         self.assertIn("ev_without_fantasyland", result["best"])
         self.assertEqual(result["fantasyland_value_points"], 15.0)
 
+    def test_known_discards_are_removed_from_future_deck(self):
+        result = analyze_player_decision(
+            player_count=2,
+            phase="initial",
+            cards=["As", "Kh", "Qd", "Jc", "Ts"],
+            board={"top": [], "middle": [], "bottom": []},
+            opponents=[{"top": [], "middle": [], "bottom": []}],
+            dead_cards=["2c", "3c"],
+            n_sims=1,
+            seed=17,
+            fantasyland_value_points=0.0,
+        )
+        self.assertEqual(result["known_dead_card_count"], 2)
+
+    def test_known_discard_cannot_duplicate_a_visible_card(self):
+        with self.assertRaisesRegex(ValueError, "more than one"):
+            analyze_player_decision(
+                player_count=2,
+                phase="initial",
+                cards=["As", "Kh", "Qd", "Jc", "Ts"],
+                board={"top": [], "middle": [], "bottom": []},
+                opponents=[{"top": [], "middle": [], "bottom": []}],
+                dead_cards=["As"],
+                n_sims=1,
+                fantasyland_value_points=0.0,
+            )
+
     def test_rejects_duplicate_cards_between_players(self):
         with self.assertRaisesRegex(ValueError, "more than one"):
             analyze_player_decision(
