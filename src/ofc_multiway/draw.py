@@ -35,6 +35,7 @@ from ofc_multiway.ev import (
     _random_initial,
     _with_cards,
     format_board,
+    _fantasyland_adjustment,
 )
 
 _TOTAL_SLOTS = 13
@@ -55,6 +56,9 @@ class DrawOption:
     board: Board
     ev: float
     stderr: float
+    fantasyland_probability: float = 0.0
+    opponent_fantasyland_probability: float = 0.0
+    fantasyland_ev: float = 0.0
 
 
 def _placed(board: Board) -> int:
@@ -113,8 +117,14 @@ def draw_options(hero: Board, new_cards: Sequence[Card]) -> list[tuple[Card, Boa
     return options
 
 
-def _finish_hand(hero: Board, opps: list[Board], deck: list[Card], rng: random.Random) -> float:
-    """Play out the rest of the hand from ``deck`` and return the hero's total points."""
+def _finish_hand(
+    hero: Board,
+    opps: list[Board],
+    deck: list[Card],
+    rng: random.Random,
+    fantasyland_value_points: float = 0.0,
+) -> tuple[float, bool, int, float]:
+    """Play out the hand and add the expected value of next-hand FL entry."""
 
     players = [hero] + list(opps)
     pos = 0
@@ -143,27 +153,45 @@ def _finish_hand(hero: Board, opps: list[Board], deck: list[Card], rng: random.R
     total = 0.0
     for j in range(1, len(players)):
         total += score_terminal(_HERO, players[0], f"opp{j - 1}", players[j]).left.total_points
-    return total
-
+    fl_adjustment, hero_fl, opponent_fl_count = _fantasyland_adjustment(
+        players[0], players[1:], fantasyland_value_points
+    )
+    return total + fl_adjustment, hero_fl, opponent_fl_count, fl_adjustment
 
 def _evaluate_option(args: tuple) -> DrawOption:
-    discard, board, opps, known, n_sims, seed = args
+    discard, board, opps, known, n_sims, seed, fantasyland_value_points = args
     known_set = set(known)
     unknown = [c for c in full_deck() if c not in known_set]
     values: list[float] = []
+    hero_fl_hits = 0
+    opponent_fl_hits = 0
+    fl_adjustments: list[float] = []
     for i in range(n_sims):
         deck = unknown[:]
         random.Random(seed * 1_000_003 + i).shuffle(deck)
         rng = random.Random(seed * 1_000_003 + i + 500_000_000)
-        values.append(_finish_hand(board, list(opps), deck, rng))
+        value, hero_fl, opponent_fl, fl_adjustment = _finish_hand(
+            board, list(opps), deck, rng, fantasyland_value_points
+        )
+        values.append(value)
+        hero_fl_hits += int(hero_fl)
+        opponent_fl_hits += opponent_fl
+        fl_adjustments.append(fl_adjustment)
     mean = sum(values) / n_sims
     if n_sims > 1:
         var = sum((v - mean) ** 2 for v in values) / (n_sims - 1)
         stderr = math.sqrt(var / n_sims)
     else:
         stderr = 0.0
-    return DrawOption(discard=discard, board=board, ev=mean, stderr=stderr)
-
+    return DrawOption(
+        discard=discard,
+        board=board,
+        ev=mean,
+        stderr=stderr,
+        fantasyland_probability=hero_fl_hits / n_sims,
+        opponent_fantasyland_probability=opponent_fl_hits / (n_sims * len(opps)) if opps else 0.0,
+        fantasyland_ev=sum(fl_adjustments) / n_sims,
+    )
 
 def rank_draw_options(
     hero: Board,
@@ -173,6 +201,7 @@ def rank_draw_options(
     n_sims: int = 300,
     seed: int = 1,
     workers: int | None = None,
+    fantasyland_value_points: float = 0.0,
 ) -> list[DrawOption]:
     """Rank every legal discard/placement for the new cards by expected value."""
 
@@ -192,7 +221,7 @@ def rank_draw_options(
     known = tuple(visible)
 
     options = draw_options(hero, new_cards)
-    jobs = [(discard, board, opps, known, n_sims, seed) for discard, board in options]
+    jobs = [(discard, board, opps, known, n_sims, seed, fantasyland_value_points) for discard, board in options]
 
     # Deal check: the hero's remaining rounds are the same for every option, so
     # one check on the largest requirement is enough.
