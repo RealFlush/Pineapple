@@ -114,41 +114,62 @@ def _random_initial(cards: Sequence[Card], rng: random.Random) -> Board:
             return board
 
 
-def _simulate_once(hero_board: Board, deck: list[Card], rng: random.Random) -> float:
-    """One sampled hand: returns the hero's total points against all opponents."""
+def _placed(board: Board) -> int:
+    return len(board.top) + len(board.middle) + len(board.bottom)
 
-    opp_boards = [
-        _random_initial(deck[i * _DEAL_BLOCK : (i + 1) * _DEAL_BLOCK], rng) for i in range(_OPP_COUNT)
-    ]
-    pos = _OPP_COUNT * _DEAL_BLOCK
-    hero = hero_board
-    draws_per_player = 4
-    for _ in range(draws_per_player):
-        hero = _greedy_draw(hero, deck[pos : pos + 3])
-        pos += 3
-        for i in range(_OPP_COUNT):
-            opp_boards[i] = _random_draw(opp_boards[i], deck[pos : pos + 3], rng)
+
+def _rounds_left(board: Board) -> int:
+    return (13 - _placed(board)) // 2
+
+
+def _simulate_once(hero_board: Board, deck: list[Card], rng: random.Random, opp_boards: Sequence[Board]) -> float:
+    """Complete a sampled multiway hand from the supplied public opponent boards."""
+
+    opponents = list(opp_boards)
+    pos = 0
+    for index, board in enumerate(opponents):
+        if _placed(board) == 0:
+            opponents[index] = _random_initial(deck[pos : pos + _DEAL_BLOCK], rng)
+            pos += _DEAL_BLOCK
+
+    players = [hero_board, *opponents]
+    rounds = [_rounds_left(board) for board in players]
+    while any(rounds):
+        for index, board in enumerate(players):
+            if rounds[index] <= 0:
+                continue
+            cards = deck[pos : pos + 3]
+            if len(cards) != 3:
+                raise ValueError("Not enough unknown cards to complete the table")
             pos += 3
+            players[index] = _greedy_draw(board, cards) if index == 0 else _random_draw(board, cards, rng)
+            rounds[index] -= 1
 
     total = 0.0
-    for idx, opp in enumerate(opp_boards):
-        result = score_terminal(_HERO, hero, f"opp{idx}", opp)
+    for index, opponent in enumerate(players[1:]):
+        result = score_terminal(_HERO, players[0], f"opp{index}", opponent)
         total += result.left.total_points
     return total
 
 
 def _evaluate_worker(args: tuple) -> PlacementEV:
-    hero_cards, board, n_sims, seed = args
-    remaining = [c for c in full_deck() if c not in hero_cards]
+    hero_cards, board, opp_boards, n_sims, seed = args
+    known = list(hero_cards)
+    for opponent in opp_boards:
+        known.extend(opponent.top + opponent.middle + opponent.bottom)
+    if len(set(known)) != len(known):
+        raise ValueError("Duplicate card across the hero hand and opponent boards")
+    known_set = set(known)
+    remaining = [card for card in full_deck() if card not in known_set]
     values: list[float] = []
     for i in range(n_sims):
         deck = remaining[:]
         random.Random(seed * 1_000_003 + i).shuffle(deck)
         rng = random.Random(seed * 1_000_003 + i + 500_000_000)
-        values.append(_simulate_once(board, deck, rng))
+        values.append(_simulate_once(board, deck, rng, opp_boards))
     mean = sum(values) / n_sims
     if n_sims > 1:
-        var = sum((v - mean) ** 2 for v in values) / (n_sims - 1)
+        var = sum((value - mean) ** 2 for value in values) / (n_sims - 1)
         stderr = math.sqrt(var / n_sims)
     else:
         stderr = 0.0
@@ -158,23 +179,34 @@ def _evaluate_worker(args: tuple) -> PlacementEV:
 def rank_placements(
     hero_cards: Sequence[Card],
     *,
+    opps: Sequence[Board] | None = None,
     n_sims: int = 300,
     seed: int = 1,
     workers: int | None = None,
 ) -> list[PlacementEV]:
-    """Return every legal placement of ``hero_cards`` sorted by EV (best first)."""
+    """Rank initial placements heads-up or 3-max against known public boards."""
 
     cards = tuple(hero_cards)
     if len(cards) != 5 or len(set(cards)) != 5:
         raise ValueError("Exactly five distinct cards are required")
+    if n_sims < 1:
+        raise ValueError("n_sims must be at least 1")
+    opponent_boards = tuple(opps) if opps is not None else (Board(), Board())
+    if len(opponent_boards) not in (1, 2):
+        raise ValueError("Expected one opponent board for heads-up or two for 3-max")
+    known = list(cards)
+    for opponent in opponent_boards:
+        known.extend(opponent.top + opponent.middle + opponent.bottom)
+    if len(set(known)) != len(known):
+        raise ValueError("Duplicate card across the hero hand and opponent boards")
     boards = legal_initial_placements(cards)
-    jobs = [(cards, b, n_sims, seed) for b in boards]
+    jobs = [(cards, board, opponent_boards, n_sims, seed) for board in boards]
     if workers == 1:
-        results = [_evaluate_worker(j) for j in jobs]
+        results = [_evaluate_worker(job) for job in jobs]
     else:
         with ProcessPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(_evaluate_worker, jobs, chunksize=4))
-    results.sort(key=lambda r: r.ev, reverse=True)
+    results.sort(key=lambda result: result.ev, reverse=True)
     return results
 
 

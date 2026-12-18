@@ -1,0 +1,184 @@
+"""Manual table decision analysis for heads-up and 3-max Pineapple OFC.
+
+This is an approximate Monte Carlo training tool. It uses public opponent boards
+and does not model Fantasyland or opponent strategy beyond the current baseline.
+"""
+from __future__ import annotations
+
+from typing import Any, Mapping, Sequence
+
+from ofc.board import Board, RowName
+from ofc.cards import Card, format_card, parse_card
+from ofc_multiway.draw import DrawOption, rank_draw_options
+from ofc_multiway.ev import PlacementEV, format_board, rank_placements
+
+_ROWS = {"top": RowName.TOP, "middle": RowName.MIDDLE, "bottom": RowName.BOTTOM}
+_CAPACITY = {"top": 3, "middle": 5, "bottom": 5}
+
+
+def _board(value: Any, label: str) -> Board:
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{label} must be an object with top, middle and bottom arrays")
+    if set(value) != set(_ROWS):
+        raise ValueError(f"{label} must contain exactly top, middle and bottom")
+    fields: dict[str, tuple[Card, ...]] = {}
+    for row, capacity in _CAPACITY.items():
+        raw = value[row]
+        if not isinstance(raw, list):
+            raise ValueError(f"{label}.{row} must be an array of cards")
+        cards = tuple(parse_card(str(token)) for token in raw)
+        if len(cards) > capacity:
+            raise ValueError(f"{label}.{row} exceeds its {capacity}-card capacity")
+        fields[row] = cards
+    result = Board(**fields)
+    visible = result.top + result.middle + result.bottom
+    if len(set(visible)) != len(visible):
+        raise ValueError(f"{label} contains duplicate cards")
+    return result
+
+
+def _placement_board(cards: Sequence[Card], placements: Any, expected: int) -> Board:
+    if not isinstance(placements, list) or len(placements) != expected:
+        raise ValueError(f"actual.placements must contain exactly {expected} placements")
+    rows_by_card: dict[Card, RowName] = {}
+    for item in placements:
+        if not isinstance(item, Mapping) or set(item) != {"card", "row"}:
+            raise ValueError("Each placement must contain exactly card and row")
+        card = parse_card(str(item["card"]))
+        row = _ROWS.get(str(item["row"]).lower())
+        if row is None:
+            raise ValueError("Placement row must be top, middle or bottom")
+        if card in rows_by_card:
+            raise ValueError(f"Card {format_card(card)} is placed more than once")
+        if card not in cards:
+            raise ValueError(f"Placed card {format_card(card)} is not in the dealt hand")
+        rows_by_card[card] = row
+    fields: dict[str, list[Card]] = {"top": [], "middle": [], "bottom": []}
+    for card in cards:
+        if card in rows_by_card:
+            fields[rows_by_card[card].value].append(card)
+    for row, capacity in _CAPACITY.items():
+        if len(fields[row]) > capacity:
+            raise ValueError(f"Actual placement overfills {row}")
+    return Board(**{row: tuple(row_cards) for row, row_cards in fields.items()})
+
+
+def _board_payload(board: Board) -> dict[str, list[str]]:
+    return {
+        "top": [format_card(card) for card in board.top],
+        "middle": [format_card(card) for card in board.middle],
+        "bottom": [format_card(card) for card in board.bottom],
+    }
+
+
+def _option_payload(option: PlacementEV | DrawOption, phase: str) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "ev": round(option.ev, 4),
+        "stderr": round(option.stderr, 4),
+        "board": _board_payload(option.board),
+        "board_text": format_board(option.board),
+    }
+    if phase == "draw":
+        payload["discard"] = format_card(option.discard)
+    return payload
+
+
+def analyze_player_decision(
+    *,
+    player_count: int,
+    phase: str,
+    cards: Sequence[str],
+    board: Mapping[str, Any],
+    opponents: Sequence[Mapping[str, Any]],
+    actual: Mapping[str, Any],
+    n_sims: int = 100,
+    seed: int = 1,
+) -> dict[str, Any]:
+    """Rank one player's actual decision against one or two manually entered boards."""
+
+    if player_count not in (2, 3):
+        raise ValueError("player_count must be 2 or 3")
+    if len(opponents) != player_count - 1:
+        raise ValueError("Provide exactly player_count - 1 opponent boards")
+    if phase not in ("initial", "draw"):
+        raise ValueError("phase must be initial or draw")
+    expected_cards = 5 if phase == "initial" else 3
+    parsed_cards = tuple(parse_card(str(token)) for token in cards)
+    if len(parsed_cards) != expected_cards or len(set(parsed_cards)) != expected_cards:
+        raise ValueError(f"Exactly {expected_cards} distinct cards are required")
+    current_board = _board(board, "board")
+    opponent_boards = tuple(_board(item, f"opponents[{index}]") for index, item in enumerate(opponents))
+    all_known = list(parsed_cards)
+    all_known.extend(current_board.top + current_board.middle + current_board.bottom)
+    for opponent in opponent_boards:
+        all_known.extend(opponent.top + opponent.middle + opponent.bottom)
+    if len(set(all_known)) != len(all_known):
+        raise ValueError("A card appears in more than one hand or board")
+    if not isinstance(n_sims, int) or not 1 <= n_sims <= 5000:
+        raise ValueError("n_sims must be an integer between 1 and 5000")
+    if not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
+
+    expected_placements = 5 if phase == "initial" else 2
+    placed_board = _placement_board(parsed_cards, actual.get("placements"), expected_placements)
+    if phase == "initial":
+        chosen_board = placed_board
+        for index, opponent in enumerate(opponent_boards):
+            opponent_count = len(opponent.top) + len(opponent.middle) + len(opponent.bottom)
+            if opponent_count not in (0, 5):
+                raise ValueError(f"opponents[{index}] must have either 0 or 5 cards during initial-deal analysis")
+        if set(chosen_board.top + chosen_board.middle + chosen_board.bottom) != set(parsed_cards):
+            raise ValueError("Every initial-deal card must be placed")
+        if current_board != Board():
+            raise ValueError("Initial-deal analysis requires an empty actor board")
+        if actual.get("discard") not in (None, ""):
+            raise ValueError("There is no discard on the initial five-card deal")
+        ranked = rank_placements(
+            parsed_cards, opps=opponent_boards, n_sims=n_sims, seed=seed, workers=1
+        )
+        chosen = next((item for item in ranked if item.board == chosen_board), None)
+    else:
+        discard_token = actual.get("discard")
+        if not isinstance(discard_token, str):
+            raise ValueError("A discard card is required for a draw decision")
+        discard = parse_card(discard_token)
+        placed_cards = set(placed_board.top + placed_board.middle + placed_board.bottom)
+        if discard not in parsed_cards or discard in placed_cards or placed_cards != set(parsed_cards) - {discard}:
+            raise ValueError("Discard must be the one dealt card that was not placed")
+        chosen_board = Board(
+            top=current_board.top + placed_board.top,
+            middle=current_board.middle + placed_board.middle,
+            bottom=current_board.bottom + placed_board.bottom,
+        )
+        ranked = rank_draw_options(
+            current_board, parsed_cards, opponent_boards, n_sims=n_sims, seed=seed, workers=1
+        )
+        chosen = next(
+            (item for item in ranked if item.board == chosen_board and item.discard == discard),
+            None,
+        )
+    if chosen is None:
+        raise ValueError("The submitted actual move is not a legal candidate")
+
+    best = ranked[0]
+    options = [_option_payload(item, phase) for item in ranked[:10]]
+    return {
+        "player_count": player_count,
+        "phase": phase,
+        "samples_per_option": n_sims,
+        "candidate_count": len(ranked),
+        "best": _option_payload(best, phase),
+        "actual": _option_payload(chosen, phase),
+        "ev_lost": round(max(0.0, best.ev - chosen.ev), 4),
+        "best_rank": next(index + 1 for index, item in enumerate(ranked) if item is chosen),
+        "options": options,
+        "perspective": "EV is reported from the analyzed player's perspective.",
+        "model_limitations": [
+            "Fantasyland is not included in this multiway Monte Carlo model yet.",
+            "Future opponent draws use a random legal-placement baseline; manually entered public boards are treated as known.",
+            "EV is an estimate; stderr and sample count are shown rather than treating it as exact.",
+        ],
+    }
+
+
+__all__ = ["analyze_player_decision"]

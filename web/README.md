@@ -76,6 +76,38 @@ The default page is a full heads-up match against a solver-driven bot:
 Sessions are held in memory and are cleared when the server stops. The API
 does not expose the opponent's hidden cards or discards.
 
+## Manual table analysis (heads-up / 3-max)
+
+Open `http://127.0.0.1:8765/table-analysis` or use the link in the main game header.
+This is a separate manual-analysis workspace: enter the analyzed player's dealt
+cards and actual placement, then enter the other players' public boards. Select
+2 players (you + one opponent) or 3 players (you + two opponents).
+
+The same workspace can analyze an opponent's mistake: enter that opponent's
+dealt cards as the analyzed hand, record the actual placement/discard, and enter
+the other players' boards. The report compares the actual action with the best
+sampled action and estimates EV lost from the analyzed player's perspective.
+For your own hand, EV is your expected score against the entered opponent boards.
+
+- `POST /api/table/analyze` — stateless analysis request. Required fields:
+  `player_count` (2 or 3), `phase` (`initial` or `draw`), `cards`,
+  `board` (analyzed player's board before the action), `opponents` (one or
+  two public boards), and `actual` (`placements`, plus `discard` on draw turns).
+  Optional fields: `n_sims` (1–5000, default 100) and integer `seed`.
+- Initial deals require five dealt cards and five actual placements. Draw turns
+  require three dealt cards, two placements, and one discard.
+- Every displayed EV includes a Monte Carlo standard error and the report shows
+  the number of candidates and samples.
+
+### Model limitations
+
+This first manual multiway version does not yet model Fantasyland. Future
+opponent draws are sampled using a random legal-placement baseline; the manually
+entered current boards are treated as known public information. Therefore EV is
+a comparative estimate, not a solved multiway strategy or a guaranteed result.
+Opponent mistake EV is measured from that opponent's own perspective; it is not
+automatically equal to the exact number of points transferred to you.
+
 ## Legacy manual trainer API
 
 The legacy single-hand trainer endpoints are unchanged and still use a random
