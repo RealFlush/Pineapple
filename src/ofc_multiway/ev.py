@@ -176,8 +176,8 @@ def _simulate_once(
     return total + fl_adjustment, hero_fl, opponent_fl_count
 
 def _evaluate_worker(args: tuple) -> PlacementEV:
-    hero_cards, board, opp_boards, n_sims, seed, fantasyland_value_points = args
-    known = list(hero_cards)
+    hero_cards, board, opp_boards, dead_cards, n_sims, seed, fantasyland_value_points = args
+    known = [*hero_cards, *dead_cards]
     for opponent in opp_boards:
         known.extend(opponent.top + opponent.middle + opponent.bottom)
     if len(set(known)) != len(known):
@@ -222,6 +222,7 @@ def rank_placements(
     seed: int = 1,
     workers: int | None = None,
     fantasyland_value_points: float = 0.0,
+    dead_cards: Sequence[Card] = (),
 ) -> list[PlacementEV]:
     """Rank initial placements heads-up or 3-max against known public boards."""
 
@@ -233,13 +234,15 @@ def rank_placements(
     opponent_boards = tuple(opps) if opps is not None else (Board(), Board())
     if len(opponent_boards) not in (1, 2):
         raise ValueError("Expected one opponent board for heads-up or two for 3-max")
-    known = list(cards)
+    known = [*cards, *dead_cards]
+    if len(set(known)) != len(known):
+        raise ValueError("Duplicate card across the hero hand and known dead cards")
     for opponent in opponent_boards:
         known.extend(opponent.top + opponent.middle + opponent.bottom)
     if len(set(known)) != len(known):
         raise ValueError("Duplicate card across the hero hand and opponent boards")
     boards = legal_initial_placements(cards)
-    jobs = [(cards, board, opponent_boards, n_sims, seed, fantasyland_value_points) for board in boards]
+    jobs = [(cards, board, opponent_boards, tuple(dead_cards), n_sims, seed, fantasyland_value_points) for board in boards]
     if workers == 1:
         results = [_evaluate_worker(job) for job in jobs]
     else:
