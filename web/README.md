@@ -96,6 +96,33 @@ Each option reports the acting player's Fantasyland qualification chance and fou
 
 Fantasyland is now included as a continuation-value adjustment. Its point value is estimated by the existing heads-up game engine over 32 simulated Fantasyland hands, then applied pairwise against each opponent in the multiway score. This is a practical approximation, not an exact 3-player Fantasyland simulator; it does not model a full multi-hand chain of retained Fantasyland. Future opponent draws still use a random legal-placement baseline, while public boards entered at each turn are treated as known. EV is a comparative estimate, not a solved multiway strategy or a guaranteed result. Each player's EV loss is measured from that player's perspective and is not automatically equal to the exact points transferred to you. The final score is the sum of the engine's exact heads-up scoring result against each opponent; this matches the repository's pairwise multiway EV convention.
  
+## Difficult starting-hand training
+
+Open `http://127.0.0.1:8765/training` or use the new link in the main game header.
+The trainer searches several random five-card deals and selects one where the
+best distinct row layouts have a close estimated EV. It then lets the learner
+place all five cards into TOP / MIDDLE / BOTTOM and returns a larger-budget
+Monte Carlo comparison with the best layout.
+
+- `POST /api/training/new` — returns a challenge ID and five cards. Optional
+  `search_attempts` (1–8, default 3) controls how many candidate deals are
+  compared; `preview_samples` (2–30, default 8) controls the quick selection pass.
+- `POST /api/training/submit` — body:
+  `{"challenge_id":"…","placements":[{"card":"As","row":"top"}, ...],"samples":100}`.
+  All five cards must be placed exactly once; TOP holds at most three cards.
+  The response reports the submitted layout's EV, the best layout, EV lost,
+  rank among distinct layouts, Fantasyland probability, and foul probability.
+- Equivalent card orders inside one row are collapsed, so cosmetic permutations
+  do not inflate the ranking or make an easy hand look difficult.
+- Progress counters are stored in browser local storage on that device. The
+  challenge cache itself is in server memory and is cleared when the server restarts.
+
+Difficulty is based on the small EV gap between the top two distinct layouts
+from a quick preview search. Final feedback re-evaluates the submitted hand with
+100 simulations by default. This is a training heuristic, not a proof that the
+selected hand is objectively difficult against every opponent population.
+The underlying rollout model is approximate and its EV has Monte Carlo error.
+
 ## Legacy manual trainer API
 
 The legacy single-hand trainer endpoints are unchanged and still use a random
