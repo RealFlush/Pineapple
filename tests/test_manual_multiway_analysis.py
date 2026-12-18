@@ -3,7 +3,7 @@ import unittest
 from ofc.board import Board
 from ofc.cards import parse_card
 from ofc_multiway.ev import _fantasyland_adjustment
-from ofc_multiway.table_analysis import analyze_player_decision
+from ofc_multiway.table_analysis import analyze_player_decision, score_completed_table
 
 
 class ManualMultiwayAnalysisTests(unittest.TestCase):
@@ -143,6 +143,23 @@ class ManualMultiwayAnalysisTests(unittest.TestCase):
                 n_sims=1,
                 fantasyland_value_points=0.0,
             )
+
+    def test_completed_table_reports_zero_sum_score_and_fantasyland(self):
+        result = score_completed_table([
+            {
+                "top": ["As", "Ah", "Ad"],
+                "middle": ["7c", "7d", "7h", "8c", "8d"],
+                "bottom": ["9c", "9d", "9h", "9s", "Tc"],
+            },
+            {
+                "top": ["2s", "2h", "Ks"],
+                "middle": ["3s", "3h", "4s", "5h", "6s"],
+                "bottom": ["4h", "4d", "5s", "6h", "7s"],
+            },
+        ])
+        self.assertEqual(len(result["players"]), 2)
+        self.assertTrue(result["players"][0]["fantasyland_qualified"])
+        self.assertEqual(sum(player["total_points"] for player in result["players"]), 0)
 
     def test_rejects_duplicate_cards_between_players(self):
         with self.assertRaisesRegex(ValueError, "more than one"):
