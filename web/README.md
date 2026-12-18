@@ -76,38 +76,24 @@ The default page is a full heads-up match against a solver-driven bot:
 Sessions are held in memory and are cleared when the server stops. The API
 does not expose the opponent's hidden cards or discards.
 
-## Manual table analysis (heads-up / 3-max)
+## Sequential manual table review (heads-up / 3-max)
 
 Open `http://127.0.0.1:8765/table-analysis` or use the link in the main game header.
-This is a separate manual-analysis workspace: enter the analyzed player's dealt
-cards and actual placement, then enter the other players' public boards. Select
-2 players (you + one opponent) or 3 players (you + two opponents).
+This is a turn-by-turn review of a real 2- or 3-player Pineapple OFC hand:
 
-The same workspace can analyze an opponent's mistake: enter that opponent's
-dealt cards as the analyzed hand, record the actual placement/discard, and enter
-the other players' boards. The report compares the actual action with the best
-sampled action and estimates EV lost from the analyzed player's perspective.
-For your own hand, EV is your expected score against the entered opponent boards.
+- Choose the number of seats, your seat, and the first player.
+- Round 1: enter five dealt cards and the actual five-card placement for each player in turn.
+- Rounds 2–5: enter three dealt cards for each player in turn, the two actual placements, and the discarded card.
+- Only when it is your turn does the page offer solver recommendations. Opponent turns are manual entry only.
+- Each confirmed action updates that player's board and the turn history. The same card cannot be entered twice in the hand.
+- Each actual decision is compared with the best sampled option from that player's perspective. The final report groups EV lost by player and shows each board and hand decision.
 
-- `POST /api/table/analyze` — stateless analysis request. Required fields:
-  `player_count` (2 or 3), `phase` (`initial` or `draw`), `cards`,
-  `board` (analyzed player's board before the action), `opponents` (one or
-  two public boards), and `actual` (`placements`, plus `discard` on draw turns).
-  Optional fields: `n_sims` (1–5000, default 100) and integer `seed`.
-- Initial deals require five dealt cards and five actual placements. Draw turns
-  require three dealt cards, two placements, and one discard.
-- Every displayed EV includes a Monte Carlo standard error and the report shows
-  the number of candidates and samples.
+The UI calls `POST /api/table/analyze` twice per decision type: without `actual` to obtain recommendations on the hero's turn, and with `actual` to score the move that was entered. Required fields are `player_count` (2 or 3), `phase` (`initial` or `draw`), `cards`, `board` (actor's board before the action), and `opponents` (one or two public boards). For scoring an actual action, also supply `actual.placements` and, on draw turns, `actual.discard`. Optional fields: `n_sims` (1–5000, default 100) and integer `seed`.
 
 ### Model limitations
 
-This first manual multiway version does not yet model Fantasyland. Future
-opponent draws are sampled using a random legal-placement baseline; the manually
-entered current boards are treated as known public information. Therefore EV is
-a comparative estimate, not a solved multiway strategy or a guaranteed result.
-Opponent mistake EV is measured from that opponent's own perspective; it is not
-automatically equal to the exact number of points transferred to you.
-
+This manual multiway Monte Carlo model does not yet include Fantasyland. Future opponent draws use a random legal-placement baseline; public boards entered at each turn are treated as known. EV is a comparative estimate, not a solved multiway strategy or a guaranteed result. Each player's EV loss is measured from that player's perspective and is not automatically equal to the exact points transferred to you. The final review reports decision quality; it does not yet calculate an authoritative multiway showdown score.
+ 
 ## Legacy manual trainer API
 
 The legacy single-hand trainer endpoints are unchanged and still use a random
