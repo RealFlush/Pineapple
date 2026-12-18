@@ -1,168 +1,184 @@
 <!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pineapple OFC · Анализ стола</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pineapple OFC · Пошаговый разбор</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--line:#2b3b59;--muted:#91a1bb;--text:#edf3ff;--accent:#70a5ff;--gold:#f2c66d;--red:#ff727c;--green:#62d6a0}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3155 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.45 Inter,Segoe UI,Arial,sans-serif}
-header{padding:18px max(20px,calc((100vw - 1180px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
-a{color:var(--accent);text-decoration:none}.brand{font-size:20px;font-weight:800}.sub,.note{color:var(--muted);font-size:12px}
-main{max-width:1180px;margin:22px auto;padding:0 20px 50px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(340px,.9fr);gap:18px}
-.panel{background:linear-gradient(145deg,#17233a,#111a2c);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
-h2{font-size:16px;margin:0 0 12px}.step{color:var(--gold);font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131e33;--line:#2c3d5b;--muted:#9aabc4;--text:#edf3ff;--blue:#77aaff;--green:#65d6a0;--gold:#f2c66d;--red:#ff7b83}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3155,transparent 58%),var(--bg);color:var(--text);font:15px/1.5 Inter,Segoe UI,Arial,sans-serif}
+header{padding:18px max(20px,calc((100vw - 1200px)/2));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center}
+a{color:var(--blue);text-decoration:none}.brand{font-weight:850;font-size:19px}.muted,.note{color:var(--muted);font-size:12px}
+main{max-width:1200px;margin:22px auto;padding:0 20px 50px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:18px}
+.panel{background:linear-gradient(145deg,#17243c,#111a2c);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:13px;margin:0 0 9px;color:var(--gold)}
+label{display:block;color:var(--muted);font-size:12px;margin:9px 0 5px}
 input,select,textarea{width:100%;background:#0d1628;border:1px solid var(--line);border-radius:9px;color:var(--text);padding:10px;font:inherit}
-textarea{min-height:74px;resize:vertical}.row{display:flex;gap:10px;align-items:end}.row>*{flex:1}
-button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#081326;font-weight:800;cursor:pointer}button:disabled{opacity:.4}
-.secondary{background:#263957;color:var(--text);border:1px solid #3a5277}
-.board{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px}.board h3{font-size:12px;margin:0 0 8px;color:var(--gold)}
-.result{padding:11px;border:1px solid var(--line);background:#0d1628;border-radius:10px;margin:8px 0;font-size:13px}
-.result.best{border-color:var(--green)}.metric{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #1c2940;color:var(--muted)}.metric b{color:var(--text)}
-.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:11px;color:var(--muted);margin:3px 4px 0 0}
-.pill.ev{color:var(--green);border-color:#2d5b47}.pill.bad{color:var(--red);border-color:#74414f}
+textarea{min-height:100px;resize:vertical}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+button{border:0;border-radius:10px;padding:11px 15px;background:var(--blue);color:#081326;font-weight:800;cursor:pointer}button:disabled{opacity:.4;cursor:wait}
+.secondary{background:#263957;color:var(--text);border:1px solid #3a5277}.good{background:#245d49;color:white}.warn{background:#66452a;color:white}
+.step{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--gold);font-weight:800;margin-bottom:6px}
+.board{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px}.boardline{font-size:12px;color:var(--muted);padding:3px 0}.boardline b{color:var(--text);display:inline-block;width:74px}
+.metric{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #22314a;padding:6px 0;font-size:13px}.metric span{color:var(--muted)}.metric b{font-variant-numeric:tabular-nums}
+.option{border:1px solid var(--line);background:#0d1628;border-radius:10px;padding:11px;margin:8px 0}.option.best{border-color:var(--green)}.option button{margin-top:8px;width:100%}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 8px;font-size:11px;color:var(--muted);margin:2px 4px 2px 0}
 #status{min-height:20px;color:var(--gold);font-size:13px}.hidden{display:none!important}
-@media(max-width:850px){main{grid-template-columns:1fr}.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
-</style>
-</head>
+.progress{height:8px;background:#0b1425;border-radius:20px;overflow:hidden;margin:10px 0}.progress>div{height:100%;background:var(--blue);width:0}
+.turntitle{font-size:18px;font-weight:800}.cards{font-size:20px;letter-spacing:.04em;font-weight:800}.history-item{padding:8px 0;border-bottom:1px solid #22314a;font-size:12px}
+@media(max-width:850px){main{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:1fr}}
+</style></head>
 <body>
-<header>
- <div><div class="brand">PINEAPPLE OFC · АНАЛИЗ СТОЛА</div><div class="sub">Ручной ввод карт и решений соперников · heads-up / 3-max</div></div>
- <a href="/">← Вернуться к игре против AI</a>
-</header>
-<main>
-<section>
- <div class="panel">
-  <div class="step">Настройка стола</div><h2>Параметры анализа</h2>
+<header><div><div class="brand">PINEAPPLE OFC · ПОШАГОВЫЙ РАЗБОР</div><div class="muted">Реальная раздача · 2 или 3 игрока · рекомендации только для тебя</div></div><a href="/">← Вернуться к игре против AI</a></header>
+<main><section>
+ <div class="panel" id="setup">
+  <div class="step">Шаг 1 · Настройка раздачи</div><h2>Состав стола и порядок ходов</h2>
   <div class="grid">
-   <div><label for="playerCount">Игроков за столом</label><select id="playerCount"><option value="2">2 игрока (heads-up)</option><option value="3">3 игрока (3-max)</option></select></div>
-   <div><label for="phase">Этап раздачи</label><select id="phase"><option value="initial">Стартовые 5 карт</option><option value="draw">Очередной ход (3 карты)</option></select></div>
-   <div><label for="samples">Симуляций на вариант</label><select id="samples"><option value="50">50 · быстро</option><option value="100" selected>100 · обычно</option><option value="300">300 · точнее</option><option value="700">700 · медленно</option></select></div>
-   <div><label for="seed">Seed (для повторяемости)</label><input id="seed" type="number" value="17"></div>
+   <div><label>Количество игроков</label><select id="count"><option value="2">2 игрока</option><option value="3">3 игрока</option></select></div>
+   <div><label>Кто ходит первым</label><select id="first"><option value="0">Ты (игрок 1)</option><option value="1">Игрок 2</option><option value="2">Игрок 3</option></select></div>
+   <div><label>Твоё место за столом</label><select id="hero"><option value="0">Игрок 1 — я</option><option value="1">Игрок 2 — я</option><option value="2">Игрок 3 — я</option></select></div>
+   <div><label>Симуляций на вариант</label><select id="sims"><option value="50">50 · быстрее</option><option value="100" selected>100 · обычно</option><option value="300">300 · точнее</option><option value="700">700 · медленнее</option></select></div>
   </div>
+  <p class="note">Укажи своё место и порядок первого хода. Далее программа проведёт тебя по кругу: сначала все игроки получают по 5 карт, затем четыре круга по 3 карты. Порядок игроков сохраняется в каждом круге.</p>
+  <button id="start">Начать разбор раздачи</button>
  </div>
- <div class="panel">
-  <div class="step">Анализируемый игрок</div><h2>Твои карты или карты соперника</h2>
-  <label for="cards">Карты, которые были сданы этому игроку</label>
-  <input id="cards" placeholder="Например: As Kh Qd Jc Ts">
-  <p class="note" id="cardsHelp">5 карт для стартовой расстановки. Все пять нужно разместить.</p>
-  <div id="actorBoard" class="board hidden">
-   <h3>Текущая доска анализируемого игрока (до нового хода)</h3>
-   <div class="grid">
-    <div><label for="actorTop">TOP</label><input id="actorTop" placeholder="As Kh"></div>
-    <div><label for="actorMiddle">MIDDLE</label><input id="actorMiddle" placeholder="9c 2h 3s"></div>
-    <div><label for="actorBottom">BOTTOM</label><input id="actorBottom" placeholder="4c 5d"></div>
-   </div>
+ <div class="panel hidden" id="turnPanel">
+  <div class="step" id="roundLabel">Раунд</div><div class="turntitle" id="turnTitle"></div>
+  <div class="progress"><div id="progressBar"></div></div><p class="note" id="turnHelp"></p>
+  <label id="cardsLabel">Карты, сданные игроку</label><input id="dealt" class="cards" placeholder="As Kh Qd Jc Ts">
+  <div id="heroTools" class="hidden">
+   <div class="row" style="margin-top:10px"><button id="recommend" class="good">Получить совет solver</button><button id="clearAdvice" class="secondary">Скрыть совет</button></div>
+   <div id="advice"></div>
   </div>
-  <div class="board">
-   <h3>Фактическое размещение карт (одна строка: карта ряд)</h3>
-   <label for="placements">Например: As top, Kh middle, Qd bottom</label>
-   <textarea id="placements" placeholder="As top&#10;Kh middle&#10;Qd bottom&#10;Jc bottom&#10;Ts middle"></textarea>
-   <div id="discardWrap" class="hidden" style="margin-top:9px"><label for="discard">Сброшенная карта</label><input id="discard" placeholder="Например: 7d"></div>
-  </div>
+  <label>Фактическое размещение — одна карта и ряд в каждой строке</label>
+  <textarea id="placements" placeholder="As top&#10;Kh middle&#10;Qd bottom"></textarea>
+  <div id="discardBox" class="hidden"><label>Сброшенная карта</label><input id="discard" placeholder="Например: 7d"></div>
+  <div class="row" style="margin-top:12px"><button id="confirm">Подтвердить ход и перейти дальше</button><button id="back" class="secondary">Назад к настройкам</button></div>
+  <p id="status"></p>
  </div>
- <div class="panel">
-  <div class="step">Открытая информация</div><h2>Доски остальных игроков</h2>
-  <p class="note">Вводи все уже размещённые карты соперников. На стартовой раздаче это их фактические пять карт по рядам. Чтобы оценить ошибку конкретного соперника, выбери его как анализируемого игрока, введи его сданные карты и укажи доски остальных игроков.</p>
-  <div id="opponentBoards"></div>
+ <div class="panel hidden" id="finished">
+  <div class="step">Раздача завершена</div><h2>Итоговый разбор</h2><div id="finalSummary"></div>
+  <button id="newHand">Разобрать следующую раздачу</button>
  </div>
- <div class="row"><button id="analyze">Рассчитать EV и ошибки</button><button id="reset" class="secondary">Очистить поля</button></div>
- <p id="status"></p>
 </section>
 <aside>
- <div class="panel">
-  <div class="step">Результат</div><h2>Ожидаемая прибыль и качество хода</h2>
-  <div id="summary"><p class="note">Заполни карты, доски соперников и фактический ход, затем запусти анализ.</p></div>
- </div>
- <div class="panel">
-  <div class="step">Альтернативы</div><h2>Лучшие варианты размещения</h2>
-  <div id="options"><p class="note">Здесь появятся варианты с EV и стандартной ошибкой.</p></div>
- </div>
- <div class="panel">
-  <div class="step">Важно</div><h2>Точность модели</h2>
-  <p class="note">EV — оценка Monte Carlo, а не гарантированный выигрыш. В текущей версии будущие ходы соперников моделируются случайным легальным размещением, а Fantasyland пока не учитывается. Поэтому используйте результат для сравнения решений, а не как точный прогноз итогового счёта.</p>
- </div>
-</aside>
-</main>
+ <div class="panel"><div class="step">Доски игроков</div><h2>Текущая раскладка</h2><div id="boards"><p class="note">После начала раздачи здесь появятся доски всех игроков.</p></div></div>
+ <div class="panel"><div class="step">История ходов</div><h2>Принятые решения</h2><div id="history"><p class="note">Пока ходов нет.</p></div></div>
+ <div class="panel"><div class="step">Правила анализа</div><p class="note">На твоём ходу solver показывает варианты и EV. На ходах соперников рекомендаций нет: ты вручную вводишь его три/пять карт, фактическое размещение и сброс. После каждого хода программа оценивает качество решения с перспективы самого ходившего игрока.</p><p class="note">EV — приближённая Monte Carlo-оценка. В текущей multiway-модели Fantasyland и полноценная стратегия будущих ходов соперников ещё не учтены. Вводи фактически известные карты; неиспользованные карты остаются неизвестными.</p></div>
+</aside></main>
 <script>
 const $=id=>document.getElementById(id);
-const rows=["top","middle","bottom"];
-function tokens(id){return $(id).value.trim().split(/\s+/).filter(Boolean)}
-function board(prefix){return {top:tokens(prefix+"Top"),middle:tokens(prefix+"Middle"),bottom:tokens(prefix+"Bottom")}}
-function makeOpponent(index){
- const box=document.createElement("div");box.className="board";
- const h=document.createElement("h3");h.textContent="Игрок вне анализа · "+index;box.append(h);
- const grid=document.createElement("div");grid.className="grid";
- for(const [row,label] of [["top","TOP"],["middle","MIDDLE"],["bottom","BOTTOM"]]){
-  const wrap=document.createElement("div"),lab=document.createElement("label"),input=document.createElement("input");
-  lab.textContent=label;input.id="opp"+index+row[0].toUpperCase()+row.slice(1);input.placeholder=row==="top"?"As Kh":row==="middle"?"9c 2h 3s":"4c 5d";
-  wrap.append(lab,input);grid.append(wrap)
- }
- box.append(grid);return box
+const ROWS=["top","middle","bottom"],CAP={top:3,middle:5,bottom:5};
+let game=null;
+const emptyBoard=()=>({top:[],middle:[],bottom:[]});
+function parseCards(s){return s.trim().split(/[\s,;]+/).filter(Boolean)}
+function parsePlacements(s){return s.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean).map(line=>{const p=line.split(/\s+/);if(p.length!==2)throw Error("Неверная строка размещения: "+line);return {card:p[0],row:p[1].toLowerCase()}})}
+function boardText(b){return "TOP ["+b.top.join(" ")+"] · MIDDLE ["+b.middle.join(" ")+"] · BOTTOM ["+b.bottom.join(" ")+"]"}
+function boardInputs(){return game.players.map(p=>p.board)}
+function current(){return game.order[game.turnInRound]}
+function phase(){return game.round===0?"initial":"draw"}
+function expectedCards(){return phase()==="initial"?5:3}
+function expectedPlaced(){return phase()==="initial"?5:2}
+function playerName(i){return i===game.hero?"Ты":"Игрок "+(i+1)}
+function updateBoards(){
+ const root=$("boards");root.textContent="";
+ game.players.forEach((p,i)=>{const box=document.createElement("div");box.className="board";const h=document.createElement("h3");h.textContent=playerName(i);box.append(h);
+  for(const row of ROWS){const line=document.createElement("div");line.className="boardline";const b=document.createElement("b");b.textContent=row.toUpperCase();line.append(b,document.createTextNode(p.board[row].join(" ")||"—"));box.append(line)}
+  root.append(box)
+ })
 }
-function renderOpponentFields(){
- const n=Number($("playerCount").value)-1,root=$("opponentBoards");root.textContent="";
- for(let i=1;i<=n;i++)root.append(makeOpponent(i));
+function updateHistory(){
+ const root=$("history");root.textContent="";
+ if(!game.history.length){root.textContent="Пока ходов нет.";return}
+ game.history.forEach(h=>{const d=document.createElement("div");d.className="history-item";d.textContent="Раунд "+(h.round+1)+" · "+h.name+" · "+h.cards.join(" ")+" → "+h.placements.map(x=>x.card+" "+x.row).join(", ")+(h.discard?" · сброс "+h.discard:"")+" · FL "+(h.flProbability*100).toFixed(1)+"% · потеря EV "+(h.evLost==null?"—":h.evLost.toFixed(2));root.append(d)})
 }
-function syncPhase(){
- const initial=$("phase").value==="initial";
- $("actorBoard").classList.toggle("hidden",initial);
- $("discardWrap").classList.toggle("hidden",initial);
- $("cardsHelp").textContent=initial?"5 карт для стартовой расстановки. Все пять нужно разместить.":"3 карты на ход: две размещаются, одна сбрасывается.";
- $("placements").placeholder=initial?"As top\nKh middle\nQd bottom\nJc bottom\nTs middle":"9h top\n8s middle";
+function renderTurn(){
+ const p=current(),mine=p===game.hero,isInitial=phase()==="initial";
+ $("turnPanel").classList.remove("hidden");$("setup").classList.add("hidden");$("finished").classList.add("hidden");
+ $("roundLabel").textContent=isInitial?"НАЧАЛЬНАЯ РАСКЛАДКА · 5 КАРТ":"РАУНД "+game.round+" ИЗ 4 · 3 КАРТЫ";
+ $("turnTitle").textContent="Ход: "+playerName(p)+(mine?" — твой ход":" — ввод фактического хода соперника");
+ $("turnHelp").textContent=(mine?"Введи свои карты и запроси рекомендацию. Solver не показывает советы для других игроков.":"Введи карты соперника и отметь, куда он фактически положил каждую карту.")+" Ход "+(game.turnInRound+1)+" из "+game.order.length+" в текущем круге.";
+ $("progressBar").style.width=(game.turnNumber/(5*game.players.length)*100)+"%";
+ $("cardsLabel").textContent="Карты, сданные "+(mine?"тебе":"игроку "+(p+1));
+ $("dealt").value="";$("placements").value="";$("discard").value="";$("advice").textContent="";
+ $("heroTools").classList.toggle("hidden",!mine);$("discardBox").classList.toggle("hidden",isInitial);
+ $("placements").placeholder=isInitial?"As top\nKh middle\nQd bottom\nJc bottom\nTs middle":"9h top\n8s middle";
+ $("status").textContent="";updateBoards();updateHistory();
 }
-function parsePlacements(){
- return $("placements").value.split(/\n|,/).map(x=>x.trim()).filter(Boolean).map(line=>{
-  const parts=line.split(/\s+/);if(parts.length!==2)throw new Error("Неверная строка размещения: "+line);
-  return {card:parts[0],row:parts[1].toLowerCase()};
- });
+function makeRequest(cards,actual=null){
+ const actor=current(),opponents=game.players.filter((_,i)=>i!==actor).map(p=>p.board);
+ return {player_count:game.players.length,phase:phase(),cards,board:game.players[actor].board,opponents,dead_cards:[...game.discards],actual,n_sims:Number($("sims").value),seed:game.seed+game.turnNumber*7919};
 }
-function displayBoard(b){return "TOP ["+b.top.join(" ")+"] · MIDDLE ["+b.middle.join(" ")+"] · BOTTOM ["+b.bottom.join(" ")+"]"}
-function showResult(r){
- $("summary").textContent="";
- const metrics=[
-  ["Лучший EV",r.best.ev.toFixed(2)+" очков"],
-  ["EV фактического хода",r.actual.ev.toFixed(2)+" очков"],
-  ["Потеряно из-за ошибки",r.ev_lost.toFixed(2)+" EV"],
-  ["Ранг фактического хода",r.best_rank+" из "+r.candidate_count],
-  ["Погрешность лучшего варианта","±"+r.best.stderr.toFixed(2)],
-  ["Симуляций на вариант",String(r.samples_per_option)]
- ];
- for(const [k,v] of metrics){const line=document.createElement("div");line.className="metric";const a=document.createElement("span"),b=document.createElement("b");a.textContent=k;b.textContent=v;line.append(a,b);$("summary").append(line)}
- const p=document.createElement("p");p.className="note";p.textContent="Лучший вариант: "+r.best.board_text;$("summary").append(p);
- const actual=document.createElement("p");actual.className="note";actual.textContent="Фактический вариант: "+r.actual.board_text+(r.actual.discard?" · сброс "+r.actual.discard:"");$("summary").append(actual);
- const perspective=document.createElement("p");perspective.className="note";perspective.textContent=r.perspective;$("summary").append(perspective);
- $("options").textContent="";
- r.options.forEach((o,i)=>{
-  const div=document.createElement("div");div.className="result"+(i===0?" best":"");
-  const strong=document.createElement("b");strong.textContent="#"+(i+1)+" · EV "+(o.ev>0?"+":"")+o.ev.toFixed(2);div.append(strong);
-  const stats=document.createElement("div");stats.innerHTML='<span class="pill ev">±'+o.stderr.toFixed(2)+'</span>'+(o.discard?'<span class="pill bad">сброс '+o.discard+'</span>':"");div.append(stats);
-  const boardText=document.createElement("p");boardText.className="note";boardText.textContent=o.board_text;div.append(boardText);$("options").append(div);
- });
- r.model_limitations.forEach(x=>{const p=document.createElement("p");p.className="note";p.textContent="• "+x;$("summary").append(p)})
+async function postAnalysis(body){
+ const res=await fetch("/api/table/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const data=await res.json();if(!res.ok)throw Error(data.error||"HTTP "+res.status);return data;
 }
-async function analyze(){
+function renderAdvice(r){
+ const root=$("advice");root.textContent="";
+ const best=document.createElement("div");best.className="option best";
+ const title=document.createElement("b");title.textContent="Лучший вариант · EV "+r.best.ev.toFixed(2)+" ± "+r.best.stderr.toFixed(2);best.append(title);
+ const desc=document.createElement("p");desc.className="note";desc.textContent=r.best.board_text+(r.best.discard?" · сброс "+r.best.discard:"");best.append(desc);
+ const fl=document.createElement("p");fl.className="note";fl.textContent="Fantasyland: шанс входа "+(r.best.fantasyland_probability*100).toFixed(1)+"% · влияние на EV "+r.best.fantasyland_ev.toFixed(2)+" очка · риск фола "+(r.best.foul_probability*100).toFixed(1)+"% · ценность входа "+r.fantasyland_value_points.toFixed(2)+" очка на соперника";best.append(fl);
+ const use=document.createElement("button");use.textContent="Подставить лучший вариант в фактический ход";use.onclick=()=>fillBest(r.best);best.append(use);root.append(best);
+ r.options.slice(1,7).forEach((o,i)=>{const d=document.createElement("div");d.className="option";const b=document.createElement("b");b.textContent="Вариант "+(i+2)+" · EV "+o.ev.toFixed(2);d.append(b);const p=document.createElement("p");p.className="note";p.textContent=o.board_text+(o.discard?" · сброс "+o.discard:"")+" · FL "+(o.fantasyland_probability*100).toFixed(1)+"% · FL EV "+o.fantasyland_ev.toFixed(2)+" · фол "+(o.foul_probability*100).toFixed(1)+"%";d.append(p);const btn=document.createElement("button");btn.className="secondary";btn.textContent="Выбрать этот вариант";btn.onclick=()=>fillBest(o);d.append(btn);root.append(d)})
+}
+function fillBest(o){
+ const old=game.players[current()].board,now=o.board,added=[];
+ for(const row of ROWS){const counts={};old[row].forEach(c=>counts[c]=(counts[c]||0)+1);now[row].forEach(c=>{if(counts[c])counts[c]--;else added.push({card:c,row})})}
+ $("placements").value=added.map(x=>x.card+" "+x.row).join("\n");
+ $("discard").value=o.discard||"";
+}
+$("start").onclick=()=>{
+ const n=Number($("count").value),hero=Number($("hero").value),first=Number($("first").value);
+ if(hero>=n||first>=n){alert("Выбранное место не существует при таком количестве игроков.");return}
+ const order=Array.from({length:n},(_,i)=>(first+i)%n);
+ game={players:Array.from({length:n},()=>({board:emptyBoard()})),hero,order,round:0,turnInRound:0,turnNumber:0,history:[],discards:[],seed:Math.floor(Math.random()*1000000),used:new Set()};
+ renderTurn()
+};
+$("hero").onchange=()=>{const n=Number($("count").value);$("hero").value=String(Math.min(Number($("hero").value),n-1))};
+$("first").onchange=()=>{const n=Number($("count").value);$("first").value=String(Math.min(Number($("first").value),n-1))};
+$("count").onchange=()=>{const n=Number($("count").value);if(Number($("hero").value)>=n)$("hero").value="0";if(Number($("first").value)>=n)$("first").value="0";for(const el of [$("hero"),$("first")])Array.from(el.options).forEach((o,i)=>o.hidden=i>=n)};
+$("recommend").onclick=async()=>{
+ try{const cards=parseCards($("dealt").value);if(cards.length!==expectedCards())throw Error("Нужно ввести ровно "+expectedCards()+" карты.");
+ const collisions=cards.filter(c=>game.used.has(c));if(collisions.length)throw Error("Эти карты уже использованы в раздаче: "+collisions.join(", "));
+ $("recommend").disabled=true;$("status").textContent="Solver оценивает варианты…";
+ const r=await postAnalysis(makeRequest(cards));renderAdvice(r);$("status").textContent="Совет готов. Выбери вариант или введи свой фактический ход.";
+ }catch(e){$("status").textContent="Ошибка: "+e.message}finally{$("recommend").disabled=false}
+};
+$("clearAdvice").onclick=()=>$("advice").textContent="";
+$("confirm").onclick=async()=>{
  try{
-  $("analyze").disabled=true;$("status").textContent="Solver рассчитывает варианты…";
-  const phase=$("phase").value,playerCount=Number($("playerCount").value),n=playerCount-1;
-  const opponents=[];for(let i=1;i<=n;i++)opponents.push(board("opp"+i));
-  const body={
-   player_count:playerCount,phase,cards:tokens("cards"),
-   board:phase==="initial"?{top:[],middle:[],bottom:[]}:board("actor"),
-   opponents,actual:{placements:parsePlacements(),discard:phase==="draw"?$("discard").value.trim():null},
-   n_sims:Number($("samples").value),seed:Number($("seed").value)
-  };
-  const response=await fetch("/api/table/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||"HTTP "+response.status);
-  showResult(data);$("status").textContent="Расчёт завершён.";
- }catch(e){$("status").textContent="Ошибка: "+e.message}
- finally{$("analyze").disabled=false}
+ const actor=current(),cards=parseCards($("dealt").value),placements=parsePlacements($("placements").value),discard=phase()==="draw"?$("discard").value.trim():null;
+ if(cards.length!==expectedCards())throw Error("Нужно ввести ровно "+expectedCards()+" карт.");
+ if(placements.length!==expectedPlaced())throw Error("Нужно указать ровно "+expectedPlaced()+" размещений.");
+ const duplicate=cards.filter(c=>game.used.has(c));if(duplicate.length)throw Error("Карты уже использованы ранее: "+duplicate.join(", "));
+ const seen=new Set();for(const x of placements){if(!cards.includes(x.card))throw Error(x.card+" нет среди сданных карт.");if(seen.has(x.card))throw Error("Карта "+x.card+" размещена дважды.");if(!ROWS.includes(x.row))throw Error("Ряд должен быть top, middle или bottom.");seen.add(x.card)}
+ if(phase()==="initial"&&seen.size!==5)throw Error("В стартовом раунде нужно разместить все пять карт.");
+ if(phase()==="draw"){if(!discard||!cards.includes(discard)||seen.has(discard)||seen.size!==2)throw Error("Нужно разместить две карты и сбросить третью.");}
+ const player=game.players[actor],next={top:[...player.board.top],middle:[...player.board.middle],bottom:[...player.board.bottom]};
+ placements.forEach(x=>next[x.row].push(x.card));for(const row of ROWS)if(next[row].length>CAP[row])throw Error("Переполнен ряд "+row.toUpperCase()+".");
+ const body=makeRequest(cards,{placements,discard});$("confirm").disabled=true;$("status").textContent="Проверяю EV фактического хода…";
+ const analysis=await postAnalysis(body);
+ player.board=next;cards.forEach(c=>game.used.add(c));if(discard){game.used.add(discard);game.discards.push(discard);}
+ game.history.push({round:game.round,name:playerName(actor),cards,placements,discard,evLost:analysis.ev_lost,bestEv:analysis.best.ev,actualEv:analysis.actual.ev,rank:analysis.best_rank,flProbability:analysis.actual.fantasyland_probability,flEv:analysis.actual.fantasyland_ev,opponentFlProbability:analysis.actual.opponent_fantasyland_probability,foulProbability:analysis.actual.foul_probability});
+ game.turnNumber++;game.turnInRound++;
+ if(game.turnInRound>=game.order.length){game.turnInRound=0;game.round++}
+ if(game.round>=5){await showFinished();return}
+ renderTurn();
+ }catch(e){$("status").textContent="Ошибка: "+e.message}finally{$("confirm").disabled=false}
+};
+async function showFinished(){
+ $("turnPanel").classList.add("hidden");$("finished").classList.remove("hidden");updateBoards();updateHistory();
+ const root=$("finalSummary");root.textContent="";
+ let tableScore=null;
+ try{
+  const response=await fetch("/api/table/score",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({boards:game.players.map(p=>p.board)})});
+  const payload=await response.json();if(!response.ok)throw Error(payload.error||"HTTP "+response.status);tableScore=payload;
+ }catch(error){const warning=document.createElement("p");warning.className="note";warning.textContent="Не удалось рассчитать итоговый счёт: "+error.message;root.append(warning);}
+ game.players.forEach((p,i)=>{const h=document.createElement("h3");h.textContent=playerName(i);root.append(h);const b=document.createElement("p");b.className="note";b.textContent=boardText(p.board);root.append(b);
+  if(tableScore){const scored=tableScore.players[i];const scoreLine=document.createElement("p");scoreLine.className="metric";scoreLine.textContent="Итог: "+(scored.total_points>0?"+":"")+scored.total_points+" очков · "+(scored.fouled?"ФОЛ":"без фола")+" · роялти "+scored.royalties+" · "+(scored.fantasyland_qualified?"входит в Fantasyland":"без Fantasyland");root.append(scoreLine);}
+  const own=game.history.filter(x=>x.name===playerName(i));const loss=own.reduce((a,x)=>a+(x.evLost||0),0);const line=document.createElement("div");line.className="metric";const label=document.createElement("span");label.textContent="Сумма оценочных EV-потерь по ходам";const value=document.createElement("b");value.textContent=loss.toFixed(2);line.append(label,value);root.append(line);
+  own.forEach(x=>{const d=document.createElement("p");d.className="note";d.textContent="Раунд "+(x.round+1)+": EV фактический "+x.actualEv.toFixed(2)+" / лучший "+x.bestEv.toFixed(2)+" / потеря "+x.evLost.toFixed(2)+" / шанс Fantasyland "+(x.flProbability*100).toFixed(1)+"% / риск фола "+(x.foulProbability*100).toFixed(1)+"% / вклад FL "+x.flEv.toFixed(2);root.append(d)})
+ });
+ const note=document.createElement("p");note.className="note";note.textContent="Сравнение EV каждого хода выполнено с перспективы самого игрока, который ходил. Потеря EV соперника не равна автоматически числу очков, которое получил ты. Fantasyland учтён как приближённая парная ценность следующей раздачи. Итоговые очки рассчитываются точно по введённым доскам попарно против каждого соперника; сумма EV-потерь по ходам остаётся оценочным показателем и не равна автоматически фактическому счёту.";root.append(note)
 }
-$("playerCount").onchange=renderOpponentFields;
-$("phase").onchange=syncPhase;
-$("analyze").onclick=analyze;
-$("reset").onclick=()=>{document.querySelectorAll("input,textarea").forEach(x=>{if(x.id==="seed")return;x.value=""});$("summary").innerHTML='<p class="note">Заполни поля и запусти анализ.</p>';$("options").innerHTML="";$("status").textContent=""};
-renderOpponentFields();syncPhase();
-</script>
-</body></html>
+$("back").onclick=()=>{game=null;$("turnPanel").classList.add("hidden");$("setup").classList.remove("hidden")};
+$("newHand").onclick=()=>{game=null;$("finished").classList.add("hidden");$("setup").classList.remove("hidden");$("boards").innerHTML='<p class="note">После начала раздачи здесь появятся доски всех игроков.</p>';$("history").innerHTML='<p class="note">Пока ходов нет.</p>'};
+</script></body></html>

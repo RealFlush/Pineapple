@@ -12,6 +12,7 @@ from typing import Iterable, Sequence
 
 from ofc.board import Board, RowName, board_full
 from ofc.cards import Card, full_deck, parse_card, format_card
+from ofc.fantasyland import qualifies_for_fantasyland
 from ofc.scoring import is_foul, royalties_for_board, score_terminal
 
 ROWS = (RowName.TOP, RowName.MIDDLE, RowName.BOTTOM)
@@ -28,6 +29,26 @@ class PlacementEV:
     board: Board
     ev: float
     stderr: float
+    fantasyland_probability: float = 0.0
+    opponent_fantasyland_probability: float = 0.0
+    fantasyland_ev: float = 0.0
+    foul_probability: float = 0.0
+    opponent_foul_probability: float = 0.0
+
+
+def _fantasyland_adjustment(
+    hero: Board, opponents: Sequence[Board], value_points: float
+) -> tuple[float, bool, int]:
+    """Return pairwise-sum FL continuation adjustment and qualification flags."""
+
+    hero_qualifies = qualifies_for_fantasyland(hero)
+    opponent_qualifications = sum(qualifies_for_fantasyland(board) for board in opponents)
+    adjustment = (len(opponents) * int(hero_qualifies) - opponent_qualifications) * value_points
+    return adjustment, hero_qualifies, opponent_qualifications
+
+
+def _foul_counts(hero: Board, opponents: Sequence[Board]) -> tuple[bool, int]:
+    return is_foul(hero), sum(is_foul(board) for board in opponents)
 
 
 def _with_card(board: Board, row: RowName, card: Card) -> Board:
@@ -122,8 +143,14 @@ def _rounds_left(board: Board) -> int:
     return (13 - _placed(board)) // 2
 
 
-def _simulate_once(hero_board: Board, deck: list[Card], rng: random.Random, opp_boards: Sequence[Board]) -> float:
-    """Complete a sampled multiway hand from the supplied public opponent boards."""
+def _simulate_once(
+    hero_board: Board,
+    deck: list[Card],
+    rng: random.Random,
+    opp_boards: Sequence[Board],
+    fantasyland_value_points: float = 0.0,
+) -> tuple[float, bool, int, bool, int]:
+    """Complete a sampled multiway hand and include next-hand FL value."""
 
     opponents = list(opp_boards)
     pos = 0
@@ -149,12 +176,15 @@ def _simulate_once(hero_board: Board, deck: list[Card], rng: random.Random, opp_
     for index, opponent in enumerate(players[1:]):
         result = score_terminal(_HERO, players[0], f"opp{index}", opponent)
         total += result.left.total_points
-    return total
-
+    fl_adjustment, hero_fl, opponent_fl_count = _fantasyland_adjustment(
+        players[0], players[1:], fantasyland_value_points
+    )
+    hero_foul, opponent_foul_count = _foul_counts(players[0], players[1:])
+    return total + fl_adjustment, hero_fl, opponent_fl_count, hero_foul, opponent_foul_count
 
 def _evaluate_worker(args: tuple) -> PlacementEV:
-    hero_cards, board, opp_boards, n_sims, seed = args
-    known = list(hero_cards)
+    hero_cards, board, opp_boards, dead_cards, n_sims, seed, fantasyland_value_points = args
+    known = [*hero_cards, *dead_cards]
     for opponent in opp_boards:
         known.extend(opponent.top + opponent.middle + opponent.bottom)
     if len(set(known)) != len(known):
@@ -162,19 +192,40 @@ def _evaluate_worker(args: tuple) -> PlacementEV:
     known_set = set(known)
     remaining = [card for card in full_deck() if card not in known_set]
     values: list[float] = []
+    hero_fl_hits = 0
+    opponent_fl_hits = 0
+    hero_foul_hits = 0
+    opponent_foul_hits = 0
+    fl_adjustments: list[float] = []
     for i in range(n_sims):
         deck = remaining[:]
         random.Random(seed * 1_000_003 + i).shuffle(deck)
         rng = random.Random(seed * 1_000_003 + i + 500_000_000)
-        values.append(_simulate_once(board, deck, rng, opp_boards))
+        value, hero_fl, opponent_fl, hero_foul, opponent_fouls = _simulate_once(
+            board, deck, rng, opp_boards, fantasyland_value_points
+        )
+        values.append(value)
+        hero_fl_hits += int(hero_fl)
+        opponent_fl_hits += opponent_fl
+        hero_foul_hits += int(hero_foul)
+        opponent_foul_hits += opponent_fouls
+        fl_adjustments.append((len(opp_boards) * int(hero_fl) - opponent_fl) * fantasyland_value_points)
     mean = sum(values) / n_sims
     if n_sims > 1:
         var = sum((value - mean) ** 2 for value in values) / (n_sims - 1)
         stderr = math.sqrt(var / n_sims)
     else:
         stderr = 0.0
-    return PlacementEV(board=board, ev=mean, stderr=stderr)
-
+    return PlacementEV(
+        board=board,
+        ev=mean,
+        stderr=stderr,
+        fantasyland_probability=hero_fl_hits / n_sims,
+        opponent_fantasyland_probability=opponent_fl_hits / (n_sims * len(opp_boards)) if opp_boards else 0.0,
+        fantasyland_ev=sum(fl_adjustments) / n_sims,
+        foul_probability=hero_foul_hits / n_sims,
+        opponent_foul_probability=opponent_foul_hits / (n_sims * len(opp_boards)) if opp_boards else 0.0,
+    )
 
 def rank_placements(
     hero_cards: Sequence[Card],
@@ -183,6 +234,8 @@ def rank_placements(
     n_sims: int = 300,
     seed: int = 1,
     workers: int | None = None,
+    fantasyland_value_points: float = 0.0,
+    dead_cards: Sequence[Card] = (),
 ) -> list[PlacementEV]:
     """Rank initial placements heads-up or 3-max against known public boards."""
 
@@ -194,13 +247,15 @@ def rank_placements(
     opponent_boards = tuple(opps) if opps is not None else (Board(), Board())
     if len(opponent_boards) not in (1, 2):
         raise ValueError("Expected one opponent board for heads-up or two for 3-max")
-    known = list(cards)
+    known = [*cards, *dead_cards]
+    if len(set(known)) != len(known):
+        raise ValueError("Duplicate card across the hero hand and known dead cards")
     for opponent in opponent_boards:
         known.extend(opponent.top + opponent.middle + opponent.bottom)
     if len(set(known)) != len(known):
         raise ValueError("Duplicate card across the hero hand and opponent boards")
     boards = legal_initial_placements(cards)
-    jobs = [(cards, board, opponent_boards, n_sims, seed) for board in boards]
+    jobs = [(cards, board, opponent_boards, tuple(dead_cards), n_sims, seed, fantasyland_value_points) for board in boards]
     if workers == 1:
         results = [_evaluate_worker(job) for job in jobs]
     else:

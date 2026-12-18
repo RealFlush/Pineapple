@@ -34,7 +34,7 @@ from ofc_web.game import (
     start_game,
 )
 from ofc_web.persistence import MatchStore
-from ofc_multiway.table_analysis import analyze_player_decision
+from ofc_multiway.table_analysis import analyze_player_decision, score_completed_table
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = ROOT / "web"
@@ -273,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._game_archive(body)
             elif path == "/api/table/analyze":
                 self._table_analyze(body)
+            elif path == "/api/table/score":
+                self._table_score(body)
             else:
                 self._send(404, {"error": "Not found"})
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
@@ -428,6 +430,12 @@ class Handler(BaseHTTPRequestHandler):
         with session.lock:
             self._send(200, match_summary(session))
 
+    def _table_score(self, body: dict[str, Any]) -> None:
+        boards = body.get("boards")
+        if not isinstance(boards, list):
+            raise ValueError("boards must be an array of completed player boards")
+        self._send(200, score_completed_table(boards))
+
     def _table_analyze(self, body: dict[str, Any]) -> None:
         player_count = body.get("player_count")
         phase = body.get("phase")
@@ -443,10 +451,14 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("cards must be an array of dealt card tokens")
         if not isinstance(opponents, list):
             raise ValueError("opponents must be an array of public boards")
-        if not isinstance(actual, dict):
-            raise ValueError("actual must contain placements and optional discard")
+        if actual is not None and not isinstance(actual, dict):
+            raise ValueError("actual must be an object when supplied")
         n_sims = body.get("n_sims", 100)
         seed = body.get("seed", 1)
+        fantasyland_value_points = body.get("fantasyland_value_points")
+        dead_cards = body.get("dead_cards", [])
+        if not isinstance(dead_cards, list):
+            raise ValueError("dead_cards must be an array of previously discarded card tokens")
         result = analyze_player_decision(
             player_count=player_count,
             phase=phase,
@@ -456,6 +468,8 @@ class Handler(BaseHTTPRequestHandler):
             actual=actual,
             n_sims=n_sims,
             seed=seed,
+            fantasyland_value_points=fantasyland_value_points,
+            dead_cards=dead_cards,
         )
         self._send(200, result)
 
