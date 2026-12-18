@@ -239,6 +239,12 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self._send(404, {"error": "web/table-analysis.html not found"})
             return
+        if path in {"/training", "/training.html"}:
+            try:
+                self._send(200, (WEB_DIR / "training.html").read_bytes(), "text/html; charset=utf-8")
+            except OSError:
+                self._send(404, {"error": "web/training.html not found"})
+            return
         if path == "/api/health":
             self._send(200, {"ok": True, "service": "pineapple-ofc", "sessions": len(SESSIONS)})
             return
