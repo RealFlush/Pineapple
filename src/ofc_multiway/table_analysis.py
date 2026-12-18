@@ -114,6 +114,8 @@ def analyze_player_decision(
         raise ValueError("Provide exactly player_count - 1 opponent boards")
     if phase not in ("initial", "draw"):
         raise ValueError("phase must be initial or draw")
+    if actual is not None and not isinstance(actual, Mapping):
+        raise ValueError("actual must be an object when supplied")
     expected_cards = 5 if phase == "initial" else 3
     parsed_cards = tuple(parse_card(str(token)) for token in cards)
     if len(parsed_cards) != expected_cards or len(set(parsed_cards)) != expected_cards:
