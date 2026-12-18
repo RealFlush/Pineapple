@@ -104,7 +104,7 @@ function renderTurn(){
 }
 function makeRequest(cards,actual=null){
  const actor=current(),opponents=game.players.filter((_,i)=>i!==actor).map(p=>p.board);
- return {player_count:game.players.length,phase:phase(),cards,board:game.players[actor].board,opponents,actual,n_sims:Number($("sims").value),seed:game.seed+game.turnNumber*7919};
+ return {player_count:game.players.length,phase:phase(),cards,board:game.players[actor].board,opponents,dead_cards:[...game.discards],actual,n_sims:Number($("sims").value),seed:game.seed+game.turnNumber*7919};
 }
 async function postAnalysis(body){
  const res=await fetch("/api/table/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -129,7 +129,7 @@ $("start").onclick=()=>{
  const n=Number($("count").value),hero=Number($("hero").value),first=Number($("first").value);
  if(hero>=n||first>=n){alert("Выбранное место не существует при таком количестве игроков.");return}
  const order=Array.from({length:n},(_,i)=>(first+i)%n);
- game={players:Array.from({length:n},()=>({board:emptyBoard()})),hero,order,round:0,turnInRound:0,turnNumber:0,history:[],seed:Math.floor(Math.random()*1000000),used:new Set()};
+ game={players:Array.from({length:n},()=>({board:emptyBoard()})),hero,order,round:0,turnInRound:0,turnNumber:0,history:[],discards:[],seed:Math.floor(Math.random()*1000000),used:new Set()};
  renderTurn()
 };
 $("hero").onchange=()=>{const n=Number($("count").value);$("hero").value=String(Math.min(Number($("hero").value),n-1))};
@@ -156,7 +156,7 @@ $("confirm").onclick=async()=>{
  placements.forEach(x=>next[x.row].push(x.card));for(const row of ROWS)if(next[row].length>CAP[row])throw Error("Переполнен ряд "+row.toUpperCase()+".");
  const body=makeRequest(cards,{placements,discard});$("confirm").disabled=true;$("status").textContent="Проверяю EV фактического хода…";
  const analysis=await postAnalysis(body);
- player.board=next;cards.forEach(c=>game.used.add(c));if(discard)game.used.add(discard);
+ player.board=next;cards.forEach(c=>game.used.add(c));if(discard){game.used.add(discard);game.discards.push(discard);}
  game.history.push({round:game.round,name:playerName(actor),cards,placements,discard,evLost:analysis.ev_lost,bestEv:analysis.best.ev,actualEv:analysis.actual.ev,rank:analysis.best_rank,flProbability:analysis.actual.fantasyland_probability,flEv:analysis.actual.fantasyland_ev,opponentFlProbability:analysis.actual.opponent_fantasyland_probability});
  game.turnNumber++;game.turnInRound++;
  if(game.turnInRound>=game.order.length){game.turnInRound=0;game.round++}
