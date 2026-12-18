@@ -102,6 +102,7 @@ def analyze_player_decision(
     n_sims: int = 100,
     seed: int = 1,
     fantasyland_value_points: float | None = None,
+    dead_cards: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Rank one player's actual decision against one or two manually entered boards."""
 
@@ -115,17 +116,20 @@ def analyze_player_decision(
     parsed_cards = tuple(parse_card(str(token)) for token in cards)
     if len(parsed_cards) != expected_cards or len(set(parsed_cards)) != expected_cards:
         raise ValueError(f"Exactly {expected_cards} distinct cards are required")
+    parsed_dead_cards = tuple(parse_card(str(token)) for token in dead_cards)
+    if len(set(parsed_dead_cards)) != len(parsed_dead_cards):
+        raise ValueError("Known dead cards must be distinct")
     current_board = _board(board, "board")
     opponent_boards = tuple(_board(item, f"opponents[{index}]") for index, item in enumerate(opponents))
-    all_known = list(parsed_cards)
+    all_known = [*parsed_cards, *parsed_dead_cards]
     all_known.extend(current_board.top + current_board.middle + current_board.bottom)
     for opponent in opponent_boards:
         all_known.extend(opponent.top + opponent.middle + opponent.bottom)
     if len(set(all_known)) != len(all_known):
         raise ValueError("A card appears in more than one hand or board")
-    if not isinstance(n_sims, int) or not 1 <= n_sims <= 5000:
+    if not isinstance(n_sims, int) or isinstance(n_sims, bool) or not 1 <= n_sims <= 5000:
         raise ValueError("n_sims must be an integer between 1 and 5000")
-    if not isinstance(seed, int):
+    if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("seed must be an integer")
     if fantasyland_value_points is None:
         fantasyland_value_points = estimate_fantasyland_entry_value(
@@ -161,6 +165,7 @@ def analyze_player_decision(
             seed=seed,
             workers=1,
             fantasyland_value_points=float(fantasyland_value_points),
+            dead_cards=parsed_dead_cards,
         )
         if placed_board is not None:
             chosen = next((item for item in ranked if item.board == chosen_board), None)
@@ -186,6 +191,7 @@ def analyze_player_decision(
             seed=seed,
             workers=1,
             fantasyland_value_points=float(fantasyland_value_points),
+            dead_cards=parsed_dead_cards,
         )
         if placed_board is not None:
             chosen = next(
@@ -201,6 +207,7 @@ def analyze_player_decision(
         "player_count": player_count,
         "phase": phase,
         "samples_per_option": n_sims,
+        "known_dead_card_count": len(parsed_dead_cards),
         "fantasyland_value_points": round(float(fantasyland_value_points), 4),
         "fantasyland_value_method": "32-sample heads-up engine estimate, applied pairwise per opponent",
         "candidate_count": len(ranked),
