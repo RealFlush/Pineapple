@@ -447,6 +447,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("actual must be an object when supplied")
         n_sims = body.get("n_sims", 100)
         seed = body.get("seed", 1)
+        fantasyland_value_points = body.get("fantasyland_value_points")
         result = analyze_player_decision(
             player_count=player_count,
             phase=phase,
@@ -456,6 +457,7 @@ class Handler(BaseHTTPRequestHandler):
             actual=actual,
             n_sims=n_sims,
             seed=seed,
+            fantasyland_value_points=fantasyland_value_points,
         )
         self._send(200, result)
 
