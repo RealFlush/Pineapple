@@ -34,7 +34,7 @@ from ofc_web.game import (
     start_game,
 )
 from ofc_web.persistence import MatchStore
-from ofc_multiway.table_analysis import analyze_player_decision
+from ofc_multiway.table_analysis import analyze_player_decision, score_completed_table
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = ROOT / "web"
@@ -273,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._game_archive(body)
             elif path == "/api/table/analyze":
                 self._table_analyze(body)
+            elif path == "/api/table/score":
+                self._table_score(body)
             else:
                 self._send(404, {"error": "Not found"})
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
@@ -427,6 +429,12 @@ class Handler(BaseHTTPRequestHandler):
         session = _game_session(body)
         with session.lock:
             self._send(200, match_summary(session))
+
+    def _table_score(self, body: dict[str, Any]) -> None:
+        boards = body.get("boards")
+        if not isinstance(boards, list):
+            raise ValueError("boards must be an array of completed player boards")
+        self._send(200, score_completed_table(boards))
 
     def _table_analyze(self, body: dict[str, Any]) -> None:
         player_count = body.get("player_count")
