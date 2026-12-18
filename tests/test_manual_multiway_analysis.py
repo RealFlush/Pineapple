@@ -1,5 +1,8 @@
 import unittest
 
+from ofc.board import Board
+from ofc.cards import parse_card
+from ofc_multiway.ev import _fantasyland_adjustment
 from ofc_multiway.table_analysis import analyze_player_decision
 
 
@@ -79,6 +82,40 @@ class ManualMultiwayAnalysisTests(unittest.TestCase):
         )
         self.assertIsNone(draw["actual"])
         self.assertGreater(draw["candidate_count"], 0)
+
+    def test_fantasyland_continuation_value_is_added_only_for_qualifying_board(self):
+        hero = Board(
+            top=tuple(parse_card(card) for card in ["As", "Ah", "Ad"]),
+            middle=tuple(parse_card(card) for card in ["2c", "2d", "2h", "3c", "3d"]),
+            bottom=tuple(parse_card(card) for card in ["4c", "4d", "4h", "4s", "5c"]),
+        )
+        fouled_opponent = Board(
+            top=tuple(parse_card(card) for card in ["Ks", "Kh", "Kd"]),
+            middle=tuple(parse_card(card) for card in ["2s", "2h", "3s", "4h", "5s"]),
+            bottom=tuple(parse_card(card) for card in ["6s", "6h", "7s", "8h", "9s"]),
+        )
+        adjustment, hero_qualifies, opponent_count = _fantasyland_adjustment(
+            hero, [fouled_opponent], 15.0
+        )
+        self.assertTrue(hero_qualifies)
+        self.assertEqual(opponent_count, 0)
+        self.assertEqual(adjustment, 15.0)
+
+    def test_manual_analysis_exposes_fantasyland_risk_metrics(self):
+        result = analyze_player_decision(
+            player_count=2,
+            phase="initial",
+            cards=["As", "Kh", "Qd", "Jc", "Ts"],
+            board={"top": [], "middle": [], "bottom": []},
+            opponents=[{"top": [], "middle": [], "bottom": []}],
+            n_sims=1,
+            seed=13,
+            fantasyland_value_points=15.0,
+        )
+        self.assertIn("fantasyland_probability", result["best"])
+        self.assertIn("fantasyland_ev", result["best"])
+        self.assertIn("ev_without_fantasyland", result["best"])
+        self.assertEqual(result["fantasyland_value_points"], 15.0)
 
     def test_rejects_duplicate_cards_between_players(self):
         with self.assertRaisesRegex(ValueError, "more than one"):
