@@ -90,7 +90,7 @@ def analyze_player_decision(
     cards: Sequence[str],
     board: Mapping[str, Any],
     opponents: Sequence[Mapping[str, Any]],
-    actual: Mapping[str, Any],
+    actual: Mapping[str, Any] | None = None,
     n_sims: int = 100,
     seed: int = 1,
 ) -> dict[str, Any]:
@@ -120,44 +120,48 @@ def analyze_player_decision(
         raise ValueError("seed must be an integer")
 
     expected_placements = 5 if phase == "initial" else 2
-    placed_board = _placement_board(parsed_cards, actual.get("placements"), expected_placements)
+    chosen = None
+    placed_board = _placement_board(parsed_cards, actual.get("placements"), expected_placements) if actual is not None else None
     if phase == "initial":
         chosen_board = placed_board
         for index, opponent in enumerate(opponent_boards):
             opponent_count = len(opponent.top) + len(opponent.middle) + len(opponent.bottom)
             if opponent_count not in (0, 5):
                 raise ValueError(f"opponents[{index}] must have either 0 or 5 cards during initial-deal analysis")
-        if set(chosen_board.top + chosen_board.middle + chosen_board.bottom) != set(parsed_cards):
+        if placed_board is not None and set(chosen_board.top + chosen_board.middle + chosen_board.bottom) != set(parsed_cards):
             raise ValueError("Every initial-deal card must be placed")
         if current_board != Board():
             raise ValueError("Initial-deal analysis requires an empty actor board")
-        if actual.get("discard") not in (None, ""):
+        if actual is not None and actual.get("discard") not in (None, ""):
             raise ValueError("There is no discard on the initial five-card deal")
         ranked = rank_placements(
             parsed_cards, opps=opponent_boards, n_sims=n_sims, seed=seed, workers=1
         )
-        chosen = next((item for item in ranked if item.board == chosen_board), None)
+        if placed_board is not None:
+            chosen = next((item for item in ranked if item.board == chosen_board), None)
     else:
-        discard_token = actual.get("discard")
-        if not isinstance(discard_token, str):
+        discard_token = actual.get("discard") if actual is not None else None
+        if actual is not None and not isinstance(discard_token, str):
             raise ValueError("A discard card is required for a draw decision")
-        discard = parse_card(discard_token)
-        placed_cards = set(placed_board.top + placed_board.middle + placed_board.bottom)
-        if discard not in parsed_cards or discard in placed_cards or placed_cards != set(parsed_cards) - {discard}:
-            raise ValueError("Discard must be the one dealt card that was not placed")
-        chosen_board = Board(
-            top=current_board.top + placed_board.top,
-            middle=current_board.middle + placed_board.middle,
-            bottom=current_board.bottom + placed_board.bottom,
-        )
+        discard = parse_card(discard_token) if isinstance(discard_token, str) else None
+        if placed_board is not None:
+            placed_cards = set(placed_board.top + placed_board.middle + placed_board.bottom)
+            if discard is None or discard not in parsed_cards or discard in placed_cards or placed_cards != set(parsed_cards) - {discard}:
+                raise ValueError("Discard must be the one dealt card that was not placed")
+            chosen_board = Board(
+                top=current_board.top + placed_board.top,
+                middle=current_board.middle + placed_board.middle,
+                bottom=current_board.bottom + placed_board.bottom,
+            )
         ranked = rank_draw_options(
             current_board, parsed_cards, opponent_boards, n_sims=n_sims, seed=seed, workers=1
         )
-        chosen = next(
-            (item for item in ranked if item.board == chosen_board and item.discard == discard),
-            None,
-        )
-    if chosen is None:
+        if placed_board is not None:
+            chosen = next(
+                (item for item in ranked if item.board == chosen_board and item.discard == discard),
+                None,
+            )
+    if actual is not None and chosen is None:
         raise ValueError("The submitted actual move is not a legal candidate")
 
     best = ranked[0]
@@ -168,9 +172,9 @@ def analyze_player_decision(
         "samples_per_option": n_sims,
         "candidate_count": len(ranked),
         "best": _option_payload(best, phase),
-        "actual": _option_payload(chosen, phase),
-        "ev_lost": round(max(0.0, best.ev - chosen.ev), 4),
-        "best_rank": next(index + 1 for index, item in enumerate(ranked) if item is chosen),
+        "actual": _option_payload(chosen, phase) if chosen is not None else None,
+        "ev_lost": round(max(0.0, best.ev - chosen.ev), 4) if chosen is not None else None,
+        "best_rank": next(index + 1 for index, item in enumerate(ranked) if item is chosen) if chosen is not None else None,
         "options": options,
         "perspective": "EV is reported from the analyzed player's perspective.",
         "model_limitations": [
