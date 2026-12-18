@@ -141,7 +141,7 @@ def analyze_player_decision(
             chosen = next((item for item in ranked if item.board == chosen_board), None)
     else:
         discard_token = actual.get("discard") if actual is not None else None
-        if not isinstance(discard_token, str):
+        if actual is not None and not isinstance(discard_token, str):
             raise ValueError("A discard card is required for a draw decision")
         discard = parse_card(discard_token) if isinstance(discard_token, str) else None
         if placed_board is not None:
