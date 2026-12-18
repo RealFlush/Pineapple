@@ -78,8 +78,9 @@ class ManualMultiwayAnalysisTests(unittest.TestCase):
             cards=["9h", "8s", "7d"],
             board={"top": ["As"], "middle": ["Kh", "Qd"], "bottom": ["Jc", "Ts"]},
             opponents=[{"top": ["2c"], "middle": ["3c", "4c"], "bottom": ["5c", "6c"]}],
-            n_sims=1, seed=4,
+            n_sims=1, seed=4, dead_cards=["7c"],
         )
+        self.assertEqual(draw["known_dead_card_count"], 1)
         self.assertIsNone(draw["actual"])
         self.assertGreater(draw["candidate_count"], 0)
 
