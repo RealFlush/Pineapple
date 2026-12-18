@@ -6,11 +6,13 @@ and does not model Fantasyland or opponent strategy beyond the current baseline.
 from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
+import math
 
 from ofc.board import Board, RowName
 from ofc.cards import Card, format_card, parse_card
 from ofc_multiway.draw import DrawOption, rank_draw_options
 from ofc_multiway.ev import PlacementEV, format_board, rank_placements
+from ofc_solver.fantasyland_value import estimate_fantasyland_entry_value
 
 _ROWS = {"top": RowName.TOP, "middle": RowName.MIDDLE, "bottom": RowName.BOTTOM}
 _CAPACITY = {"top": 3, "middle": 5, "bottom": 5}
@@ -78,6 +80,12 @@ def _option_payload(option: PlacementEV | DrawOption, phase: str) -> dict[str, A
         "board": _board_payload(option.board),
         "board_text": format_board(option.board),
     }
+    payload.update({
+        "fantasyland_probability": round(option.fantasyland_probability, 4),
+        "opponent_fantasyland_probability": round(option.opponent_fantasyland_probability, 4),
+        "fantasyland_ev": round(option.fantasyland_ev, 4),
+        "ev_without_fantasyland": round(option.ev - option.fantasyland_ev, 4),
+    })
     if phase == "draw":
         payload["discard"] = format_card(option.discard)
     return payload
@@ -93,6 +101,7 @@ def analyze_player_decision(
     actual: Mapping[str, Any] | None = None,
     n_sims: int = 100,
     seed: int = 1,
+    fantasyland_value_points: float | None = None,
 ) -> dict[str, Any]:
     """Rank one player's actual decision against one or two manually entered boards."""
 
@@ -118,6 +127,17 @@ def analyze_player_decision(
         raise ValueError("n_sims must be an integer between 1 and 5000")
     if not isinstance(seed, int):
         raise ValueError("seed must be an integer")
+    if fantasyland_value_points is None:
+        fantasyland_value_points = estimate_fantasyland_entry_value(
+            samples=32, rng_seed="manual-table-analysis-fl-v1"
+        )
+    if (
+        isinstance(fantasyland_value_points, bool)
+        or not isinstance(fantasyland_value_points, (int, float))
+        or not math.isfinite(float(fantasyland_value_points))
+        or fantasyland_value_points < 0
+    ):
+        raise ValueError("fantasyland_value_points must be a finite non-negative number")
 
     expected_placements = 5 if phase == "initial" else 2
     chosen = None
@@ -135,7 +155,12 @@ def analyze_player_decision(
         if actual is not None and actual.get("discard") not in (None, ""):
             raise ValueError("There is no discard on the initial five-card deal")
         ranked = rank_placements(
-            parsed_cards, opps=opponent_boards, n_sims=n_sims, seed=seed, workers=1
+            parsed_cards,
+            opps=opponent_boards,
+            n_sims=n_sims,
+            seed=seed,
+            workers=1,
+            fantasyland_value_points=float(fantasyland_value_points),
         )
         if placed_board is not None:
             chosen = next((item for item in ranked if item.board == chosen_board), None)
@@ -154,7 +179,13 @@ def analyze_player_decision(
                 bottom=current_board.bottom + placed_board.bottom,
             )
         ranked = rank_draw_options(
-            current_board, parsed_cards, opponent_boards, n_sims=n_sims, seed=seed, workers=1
+            current_board,
+            parsed_cards,
+            opponent_boards,
+            n_sims=n_sims,
+            seed=seed,
+            workers=1,
+            fantasyland_value_points=float(fantasyland_value_points),
         )
         if placed_board is not None:
             chosen = next(
@@ -170,6 +201,8 @@ def analyze_player_decision(
         "player_count": player_count,
         "phase": phase,
         "samples_per_option": n_sims,
+        "fantasyland_value_points": round(float(fantasyland_value_points), 4),
+        "fantasyland_value_method": "32-sample heads-up engine estimate, applied pairwise per opponent",
         "candidate_count": len(ranked),
         "best": _option_payload(best, phase),
         "actual": _option_payload(chosen, phase) if chosen is not None else None,
@@ -178,8 +211,9 @@ def analyze_player_decision(
         "options": options,
         "perspective": "EV is reported from the analyzed player's perspective.",
         "model_limitations": [
-            "Fantasyland is not included in this multiway Monte Carlo model yet.",
+            "Fantasyland entry is valued from a separate 32-sample heads-up engine estimate and applied pairwise; multiway Fantasyland continuation is approximate.",
             "Future opponent draws use a random legal-placement baseline; manually entered public boards are treated as known.",
+            "Fantasyland qualification probabilities inherit the rollout policies and sample count used for each option.",
             "EV is an estimate; stderr and sample count are shown rather than treating it as exact.",
         ],
     }
