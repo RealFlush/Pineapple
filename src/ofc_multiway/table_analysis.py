@@ -9,6 +9,8 @@ from typing import Any, Mapping, Sequence
 import math
 
 from ofc.board import Board, RowName
+from ofc.fantasyland import qualifies_for_fantasyland
+from ofc.scoring import score_terminal
 from ofc.cards import Card, format_card, parse_card
 from ofc_multiway.draw import DrawOption, rank_draw_options
 from ofc_multiway.ev import PlacementEV, format_board, rank_placements
@@ -226,4 +228,48 @@ def analyze_player_decision(
     }
 
 
-__all__ = ["analyze_player_decision"]
+def score_completed_table(boards: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Score a completed 2- or 3-player table by summing pairwise OFC results."""
+
+    if len(boards) not in (2, 3):
+        raise ValueError("A completed table must contain exactly 2 or 3 player boards")
+    parsed = tuple(_board(value, f"boards[{index}]") for index, value in enumerate(boards))
+    all_cards: list[Card] = []
+    for index, board in enumerate(parsed):
+        counts = (len(board.top), len(board.middle), len(board.bottom))
+        if counts != (3, 5, 5):
+            raise ValueError(f"boards[{index}] must be complete with 3 top, 5 middle and 5 bottom cards")
+        all_cards.extend(board.top + board.middle + board.bottom)
+    if len(set(all_cards)) != len(all_cards):
+        raise ValueError("A card appears on more than one player's completed board")
+
+    totals = [
+        {"seat": index + 1, "fouled": False, "row_points": 0, "sweep_bonus": 0,
+         "royalties": 0, "total_points": 0,
+         "fantasyland_qualified": qualifies_for_fantasyland(board)}
+        for index, board in enumerate(parsed)
+    ]
+    for left_index in range(len(parsed)):
+        for right_index in range(left_index + 1, len(parsed)):
+            result = score_terminal(
+                f"player_{left_index + 1}", parsed[left_index],
+                f"player_{right_index + 1}", parsed[right_index],
+            )
+            for index, breakdown in (
+                (left_index, result.left),
+                (right_index, result.right),
+            ):
+                totals[index]["fouled"] = totals[index]["fouled"] or breakdown.fouled
+                totals[index]["row_points"] += breakdown.row_points
+                totals[index]["sweep_bonus"] += breakdown.sweep_bonus
+                totals[index]["royalties"] += breakdown.royalties
+                totals[index]["total_points"] += breakdown.total_points
+
+    return {
+        "player_count": len(parsed),
+        "players": totals,
+        "scoring": "Pairwise OFC scoring summed across all opponents.",
+    }
+
+
+__all__ = ["analyze_player_decision", "score_completed_table"]
