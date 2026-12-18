@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pineapple OFC · Тренировка стартовой раскладки</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--line:#2b3b59;--muted:#91a1bb;--text:#edf3ff;--accent:#70a5ff;--gold:#f2c66d;--red:#ff727c;--green:#62d6a0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3155 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.5 Inter,Segoe UI,Arial,sans-serif}
+header{padding:18px max(20px,calc((100vw - 1100px)/2));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+a{color:var(--accent);text-decoration:none}.brand{font-weight:850;font-size:20px}.sub,.note{color:var(--muted);font-size:13px}
+main{max-width:1100px;margin:24px auto;padding:0 20px 60px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr);gap:18px}
+.panel{background:linear-gradient(145deg,#17233a,#111a2c);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 12px}.step{color:var(--gold);font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#081326;font-weight:800;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}.secondary{background:#263957;color:var(--text);border:1px solid #3a5277}
+#hand{display:flex;gap:10px;flex-wrap:wrap;min-height:84px;align-items:center;padding:12px;background:#0d1628;border:1px solid var(--line);border-radius:12px}
+.card{width:58px;height:78px;border-radius:9px;background:#f4f6fb;color:#172033;display:flex;flex-direction:column;justify-content:space-between;padding:7px;font-size:19px;font-weight:850;box-shadow:0 3px 8px #0005;cursor:pointer;user-select:none}
+.card.red{color:#d9364d}.card.selected{outline:3px solid var(--accent);transform:translateY(-4px)}.card.used{opacity:.42}
+.rows{display:grid;gap:12px;margin-top:16px}.lane{background:#0d1628;border:1px solid var(--line);border-radius:12px;padding:12px}
+.lanehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}.lanehead b{font-size:13px}.slots{display:flex;gap:8px;flex-wrap:wrap;min-height:72px}
+.slot{width:54px;height:72px;border:1px dashed #425575;border-radius:8px;display:grid;place-items:center;color:#637795;font-size:11px;cursor:pointer}
+.slot.full{border-style:solid;border-color:#536b8e}.slot .card{width:100%;height:100%;box-shadow:none}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.status{color:var(--gold);min-height:24px;margin-top:12px;font-size:13px}
+.metric{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #1c2940;color:var(--muted);font-size:13px}.metric b{color:var(--text)}
+.result{padding:12px;border:1px solid var(--line);background:#0d1628;border-radius:10px;margin:9px 0;font-size:13px}.result.best{border-color:var(--green)}
+.boardline{margin:5px 0;color:var(--text);font-size:12px;overflow-wrap:anywhere}.good{color:var(--green)}.bad{color:var(--red)}
+#feedback{display:none}#feedback.show{display:block}
+@media(max-width:800px){main{grid-template-columns:1fr;margin-top:14px}header{align-items:flex-start;flex-direction:column}.card{width:52px;height:70px}.slot{width:49px;height:66px}}
+</style></head>
+<body>
+<header><div><div class="brand">PINEAPPLE OFC · ТРЕНАЖЁР</div><div class="sub">Сложные стартовые пятёрки · разбор решений через EV</div></div><a href="/">← К игре против AI</a></header>
+<main>
+<section>
+ <div class="panel">
+  <div class="step">Задание</div><h2>Разложи стартовые 5 карт</h2>
+  <p class="note">Карты специально подбираются так, чтобы несколько разных раскладок имели близкий EV. Выбери карту, затем нажми нужный ряд. Нажми уже размещённую карту, чтобы вернуть её в руку.</p>
+  <div id="hand"><span class="note">Нажми «Новое задание».</span></div>
+  <div class="rows">
+   <div class="lane"><div class="lanehead"><b>TOP</b><span class="note" id="topCount">0 / 3</span></div><div class="slots" id="top"></div><button class="secondary" data-row="top">Поместить выбранную карту в TOP</button></div>
+   <div class="lane"><div class="lanehead"><b>MIDDLE</b><span class="note" id="middleCount">0 / 5</span></div><div class="slots" id="middle"></div><button class="secondary" data-row="middle">Поместить выбранную карту в MIDDLE</button></div>
+   <div class="lane"><div class="lanehead"><b>BOTTOM</b><span class="note" id="bottomCount">0 / 5</span></div><div class="slots" id="bottom"></div><button class="secondary" data-row="bottom">Поместить выбранную карту в BOTTOM</button></div>
+  </div>
+  <div class="actions"><button id="submit" disabled>Проверить раскладку</button><button id="next" class="secondary">Новое задание</button><button id="clear" class="secondary">Очистить раскладку</button></div>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+ </div>
+ <div class="panel" id="feedback">
+  <div class="step">Разбор решения</div><h2 id="grade"></h2>
+  <div id="metrics"></div>
+  <div class="result best"><b>Лучшая раскладка solver</b><div id="bestBoard" class="boardline"></div></div>
+  <div class="result"><b>Твоя раскладка</b><div id="actualBoard" class="boardline"></div></div>
+  <h2 style="margin-top:16px">Почему так?</h2><div id="explanation"></div>
+  <p class="note" id="modelNote"></p>
+ </div>
+</section>
+<aside>
+ <div class="panel"><div class="step">Прогресс</div><h2>Твоя статистика</h2>
+  <div class="metric"><span>Решено заданий</span><b id="solved">0</b></div>
+  <div class="metric"><span>Лучший или близкий ход</span><b id="goodCount">0</b></div>
+  <div class="metric"><span>Средняя потеря EV</span><b id="avgLoss">—</b></div>
+  <p class="note">Статистика хранится локально в браузере на этом устройстве.</p>
+ </div>
+ <div class="panel"><div class="step">Методика</div><h2>Как оценивается ответ</h2>
+  <p class="note">Solver сравнивает все легальные варианты стартовой раскладки, моделирует продолжение раздачи и учитывает очки, роялти, риск фола и оценочную ценность Fantasyland. Повторяющиеся перестановки карт внутри одного ряда считаются одной и той же раскладкой.</p>
+  <p class="note">Поскольку соперник и будущие ходы моделируются приближённо, результат — учебная оценка, а не гарантированно оптимальная стратегия против любого поля.</p>
+ </div>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const caps={top:3,middle:5,bottom:5};
+let challenge=null, hand=[], placed={top:[],middle:[],bottom:[]}, selected=null, locked=false;
+const suit={s:"♠",h:"♥",d:"♦",c:"♣"};
+const token=(c)=>c.slice(0,-1)+suit[c.slice(-1)];
+const isRed=c=>["h","d"].includes(c.slice(-1));
+function loadStats(){try{return JSON.parse(localStorage.getItem("pineappleTrainerStats")||'{"solved":0,"good":0,"loss":0}')}catch{return {solved:0,good:0,loss:0}}}
+function saveStats(s){localStorage.setItem("pineappleTrainerStats",JSON.stringify(s));renderStats()}
+function renderStats(){const s=loadStats();$("solved").textContent=s.solved;$("goodCount").textContent=s.good;$("avgLoss").textContent=s.solved?(s.loss/s.solved).toFixed(2)+" EV":"—"}
+function render(){
+ $("hand").textContent="";
+ hand.forEach(c=>{const el=document.createElement("button");el.className="card"+(isRed(c)?" red":"")+(selected===c?" selected":"")+(Object.values(placed).flat().includes(c)?" used":"");el.textContent=token(c);el.disabled=locked||Object.values(placed).flat().includes(c);el.onclick=()=>{selected=c;render()};$("hand").append(el)});
+ for(const row of Object.keys(caps)){
+  const root=$(row);root.textContent="";
+  placed[row].forEach(c=>{const el=document.createElement("button");el.className="card"+(isRed(c)?" red":"");el.textContent=token(c);el.disabled=locked;el.title="Нажми, чтобы вернуть карту";el.onclick=()=>{placed[row]=placed[row].filter(x=>x!==c);selected=c;render()};root.append(el)});
+  for(let i=placed[row].length;i<caps[row];i++){const slot=document.createElement("div");slot.className="slot";slot.textContent="+";slot.onclick=()=>put(row);root.append(slot)}
+  $(row+"Count").textContent=placed[row].length+" / "+caps[row];
+ }
+ $("submit").disabled=locked||!challenge||Object.values(placed).flat().length!==5;
+}
+function put(row){if(!selected||locked)return;if(placed[row].length>=caps[row]){$("status").textContent="В этом ряду больше нет мест.";return}placed[row].push(selected);selected=null;$("status").textContent="";render()}
+document.querySelectorAll("[data-row]").forEach(b=>b.onclick=()=>put(b.dataset.row));
+async function api(url,data){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw new Error(d.error||"HTTP "+r.status);return d}
+async function nextChallenge(){try{locked=true;$("status").textContent="Подбираю сложную пятёрку и оцениваю варианты…";$("feedback").classList.remove("show");render();const d=await api("/api/training/new",{search_attempts:3,preview_samples:8});challenge=d;hand=d.cards.slice();placed={top:[],middle:[],bottom:[]};selected=null;locked=false;$("status").textContent="Задание готово. Разложи все пять карт.";render()}catch(e){locked=false;$("status").textContent="Ошибка: "+e.message;render()}}
+function boardText(b){return ["TOP: "+b.top.join(" "),"MIDDLE: "+b.middle.join(" "),"BOTTOM: "+b.bottom.join(" ")].join(" · ")}
+function metric(k,v){const d=document.createElement("div");d.className="metric";const a=document.createElement("span"),b=document.createElement("b");a.textContent=k;b.textContent=v;d.append(a,b);$("metrics").append(d)}
+async function submit(){if(!challenge||locked)return;try{locked=true;$("status").textContent="Проверяю раскладку на увеличенном числе симуляций…";render();const placements=Object.entries(placed).flatMap(([row,cards])=>cards.map(card=>({card,row})));const r=await api("/api/training/submit",{challenge_id:challenge.challenge_id,placements,samples:100});$("feedback").classList.add("show");$("grade").textContent=r.ev_lost<=0.5?"Отлично — почти оптимально!":r.ev_lost<=2?"Хорошее решение, есть тонкий нюанс.":"Нашли место для улучшения."; $("metrics").textContent="";metric("Твой EV",r.actual.ev.toFixed(2));metric("Лучший EV",r.best.ev.toFixed(2));metric("Потеря EV",r.ev_lost.toFixed(2));metric("Место среди раскладок",r.best_rank+" / "+r.unique_layouts);metric("Fantasyland · лучший вариант",r.best.fantasyland_probability+"%");metric("Риск фола · лучший вариант",r.best.foul_probability+"%");$("bestBoard").textContent=boardText(r.best.board);$("actualBoard").textContent=boardText(r.actual.board);$("explanation").textContent="";r.explanation.forEach(x=>{const p=document.createElement("p");p.className="note";p.textContent="• "+x;$("explanation").append(p)});$("modelNote").textContent=r.model_note;const s=loadStats();s.solved++;if(r.ev_lost<=0.5)s.good++;s.loss+=r.ev_lost;saveStats(s);$("status").textContent="Готово. Изучи разницу и переходи к следующей пятёрке."}catch(e){$("status").textContent="Ошибка: "+e.message}finally{locked=false;render()}}
+$("next").onclick=nextChallenge;$("submit").onclick=submit;$("clear").onclick=()=>{if(locked)return;placed={top:[],middle:[],bottom:[]};selected=null;$("feedback").classList.remove("show");$("status").textContent="Раскладка очищена.";render()};
+renderStats();render();nextChallenge();
+</script></body></html>

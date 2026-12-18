@@ -35,6 +35,7 @@ from ofc_web.game import (
 )
 from ofc_web.persistence import MatchStore
 from ofc_multiway.table_analysis import analyze_player_decision, score_completed_table
+from ofc_multiway.training import new_challenge, submit_challenge
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = ROOT / "web"
@@ -238,6 +239,12 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 self._send(404, {"error": "web/table-analysis.html not found"})
             return
+        if path in {"/training", "/training.html"}:
+            try:
+                self._send(200, (WEB_DIR / "training.html").read_bytes(), "text/html; charset=utf-8")
+            except OSError:
+                self._send(404, {"error": "web/training.html not found"})
+            return
         if path == "/api/health":
             self._send(200, {"ok": True, "service": "pineapple-ofc", "sessions": len(SESSIONS)})
             return
@@ -275,6 +282,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._table_analyze(body)
             elif path == "/api/table/score":
                 self._table_score(body)
+            elif path == "/api/training/new":
+                self._training_new(body)
+            elif path == "/api/training/submit":
+                self._training_submit(body)
             else:
                 self._send(404, {"error": "Not found"})
         except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
@@ -472,6 +483,23 @@ class Handler(BaseHTTPRequestHandler):
             dead_cards=dead_cards,
         )
         self._send(200, result)
+
+    def _training_new(self, body: dict[str, Any]) -> None:
+        attempts = body.get("search_attempts", 3)
+        preview_samples = body.get("preview_samples", 8)
+        if not isinstance(attempts, int) or isinstance(attempts, bool):
+            raise ValueError("search_attempts must be an integer")
+        if not isinstance(preview_samples, int) or isinstance(preview_samples, bool):
+            raise ValueError("preview_samples must be an integer")
+        self._send(201, new_challenge(search_attempts=attempts, preview_samples=preview_samples))
+
+    def _training_submit(self, body: dict[str, Any]) -> None:
+        challenge_id = body.get("challenge_id")
+        placements = body.get("placements")
+        samples = body.get("samples", 100)
+        if not isinstance(challenge_id, str):
+            raise ValueError("challenge_id is required")
+        self._send(200, submit_challenge(challenge_id, placements, samples=samples))
 
     def _game_archive(self, body: dict[str, Any]) -> None:
         if MATCH_STORE is None:
