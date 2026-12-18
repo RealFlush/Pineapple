@@ -202,6 +202,7 @@ def rank_draw_options(
     seed: int = 1,
     workers: int | None = None,
     fantasyland_value_points: float = 0.0,
+    dead_cards: Sequence[Card] = (),
 ) -> list[DrawOption]:
     """Rank every legal discard/placement for the new cards by expected value."""
 
@@ -213,11 +214,11 @@ def rank_draw_options(
     for opp in opps:
         _validate_opponent(opp)
 
-    visible = [*hero.top, *hero.middle, *hero.bottom, *new_cards]
+    visible = [*hero.top, *hero.middle, *hero.bottom, *new_cards, *dead_cards]
     for opp in opps:
         visible += [*opp.top, *opp.middle, *opp.bottom]
     if len(set(visible)) != len(visible):
-        raise ValueError("Duplicate card in the input")
+        raise ValueError("Duplicate card in the input, including known discards")
     known = tuple(visible)
 
     options = draw_options(hero, new_cards)
