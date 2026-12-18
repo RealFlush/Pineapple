@@ -160,14 +160,20 @@ $("confirm").onclick=async()=>{
  game.history.push({round:game.round,name:playerName(actor),cards,placements,discard,evLost:analysis.ev_lost,bestEv:analysis.best.ev,actualEv:analysis.actual.ev,rank:analysis.best_rank,flProbability:analysis.actual.fantasyland_probability,flEv:analysis.actual.fantasyland_ev,opponentFlProbability:analysis.actual.opponent_fantasyland_probability});
  game.turnNumber++;game.turnInRound++;
  if(game.turnInRound>=game.order.length){game.turnInRound=0;game.round++}
- if(game.round>=5){showFinished();return}
+ if(game.round>=5){await showFinished();return}
  renderTurn();
  }catch(e){$("status").textContent="Ошибка: "+e.message}finally{$("confirm").disabled=false}
 };
-function showFinished(){
+async function showFinished(){
  $("turnPanel").classList.add("hidden");$("finished").classList.remove("hidden");updateBoards();updateHistory();
  const root=$("finalSummary");root.textContent="";
+ let tableScore=null;
+ try{
+  const response=await fetch("/api/table/score",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({boards:game.players.map(p=>p.board)})});
+  const payload=await response.json();if(!response.ok)throw Error(payload.error||"HTTP "+response.status);tableScore=payload;
+ }catch(error){const warning=document.createElement("p");warning.className="note";warning.textContent="Не удалось рассчитать итоговый счёт: "+error.message;root.append(warning);}
  game.players.forEach((p,i)=>{const h=document.createElement("h3");h.textContent=playerName(i);root.append(h);const b=document.createElement("p");b.className="note";b.textContent=boardText(p.board);root.append(b);
+  if(tableScore){const scored=tableScore.players[i];const scoreLine=document.createElement("p");scoreLine.className="metric";scoreLine.textContent="Итог: "+(scored.total_points>0?"+":"")+scored.total_points+" очков · "+(scored.fouled?"ФОЛ":"без фола")+" · роялти "+scored.royalties+" · "+(scored.fantasyland_qualified?"входит в Fantasyland":"без Fantasyland");root.append(scoreLine);}
   const own=game.history.filter(x=>x.name===playerName(i));const loss=own.reduce((a,x)=>a+(x.evLost||0),0);const line=document.createElement("div");line.className="metric";const label=document.createElement("span");label.textContent="Суммарная потеря EV по решениям";const value=document.createElement("b");value.textContent=loss.toFixed(2);line.append(label,value);root.append(line);
   own.forEach(x=>{const d=document.createElement("p");d.className="note";d.textContent="Раунд "+(x.round+1)+": EV фактический "+x.actualEv.toFixed(2)+" / лучший "+x.bestEv.toFixed(2)+" / потеря "+x.evLost.toFixed(2)+" / шанс Fantasyland "+(x.flProbability*100).toFixed(1)+"% / вклад FL "+x.flEv.toFixed(2);root.append(d)})
  });
