@@ -448,6 +448,9 @@ class Handler(BaseHTTPRequestHandler):
         n_sims = body.get("n_sims", 100)
         seed = body.get("seed", 1)
         fantasyland_value_points = body.get("fantasyland_value_points")
+        dead_cards = body.get("dead_cards", [])
+        if not isinstance(dead_cards, list):
+            raise ValueError("dead_cards must be an array of previously discarded card tokens")
         result = analyze_player_decision(
             player_count=player_count,
             phase=phase,
@@ -458,6 +461,7 @@ class Handler(BaseHTTPRequestHandler):
             n_sims=n_sims,
             seed=seed,
             fantasyland_value_points=fantasyland_value_points,
+            dead_cards=dead_cards,
         )
         self._send(200, result)
 
